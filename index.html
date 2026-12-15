@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Logic Designer</title>
+<style>
+:root{--bg:#f3f4f6;--panel:#fff;--bd:#d1d5db;--fg:#111827;--acc:#2563eb;--mut:#6b7280}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:13px/1.35 system-ui,"Segoe UI",sans-serif;color:var(--fg);background:var(--bg);overflow:hidden}
+#app{display:flex;flex-direction:column;height:100%}
+#toolbar{display:flex;gap:4px;align-items:center;padding:5px 8px;background:#fff;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+button,select,input,textarea{font:inherit;color:inherit}
+.btn{border:1px solid var(--bd);background:#fff;border-radius:6px;padding:4px 9px;cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){background:#eef2ff}
+.btn.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.btn.go{background:#16a34a;color:#fff;border-color:#16a34a}
+.btn.stop{background:#dc2626;color:#fff;border-color:#dc2626}
+.btn:disabled{opacity:.4;cursor:default}
+.sep{width:1px;height:22px;background:var(--bd);margin:0 4px}
+#main{flex:1;display:flex;min-height:0}
+#palette{width:200px;background:#fff;border-right:1px solid var(--bd);overflow:auto;padding:6px;flex:none}
+#palette input[type=search]{width:100%;padding:4px 6px;border:1px solid var(--bd);border-radius:6px;margin-bottom:6px}
+.cat{font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:8px 2px 3px;cursor:pointer;user-select:none}
+.items{display:flex;flex-wrap:wrap;gap:3px}
+.item{border:1px solid var(--bd);background:#fafafa;border-radius:5px;padding:3px 7px;cursor:pointer;font-size:12px}
+.item:hover{background:#e0e7ff;border-color:#818cf8}
+.item.sel{background:var(--acc);color:#fff}
+.item .x{margin-left:5px;color:#9ca3af}.item .x:hover{color:#dc2626}
+body.sim #palette .item{opacity:.4;pointer-events:none}
+#center{flex:1;display:flex;flex-direction:column;min-width:0}
+#cwrap{flex:1;position:relative;min-height:0;background:#fff}
+#cv,#gv{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+#gwrap{height:170px;position:relative;border-top:1px solid var(--bd);background:#fff;display:none;flex:none}
+#insp{width:230px;background:#fff;border-left:1px solid var(--bd);padding:8px;overflow:auto;flex:none}
+#insp h3{margin:0 0 6px;font-size:14px}
+#insp .row{display:flex;align-items:center;gap:6px;margin:5px 0}
+#insp .row label{width:78px;color:var(--mut);flex:none}
+#insp .row input,#insp .row select,#insp .row textarea{flex:1;min-width:0;padding:3px 5px;border:1px solid var(--bd);border-radius:5px}
+#insp textarea{height:90px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+#insp .hint{color:var(--mut);font-size:12px;line-height:1.5}
+#insp kbd,.help kbd{background:#f3f4f6;border:1px solid var(--bd);border-bottom-width:2px;border-radius:4px;padding:0 4px;font-size:11px}
+#status{display:flex;justify-content:space-between;padding:3px 10px;background:#fff;border-top:1px solid var(--bd);color:var(--mut);font-size:12px}
+#status .err{color:#dc2626;font-weight:600}
+#status .ok{color:#15803d}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:50}
+#modalBox{background:#fff;border-radius:10px;padding:16px 18px;max-width:92vw;max-height:88vh;overflow:auto;min-width:320px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+#modalBox h2{margin:0 0 10px;font-size:16px}
+#modalBox table{border-collapse:collapse;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+#modalBox th,#modalBox td{border:1px solid var(--bd);padding:2px 8px;text-align:center}
+#modalBox th{background:#f3f4f6}
+#modalBox td.o1{background:#dcfce7}
+#modalBox pre{background:#f3f4f6;padding:8px;border-radius:6px;white-space:pre-wrap;font-size:12.5px}
+.mrow{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.help td{padding:2px 10px 2px 0;vertical-align:top}
+@media(max-width:1000px){#insp{display:none}}
+@media(max-width:640px){#palette{width:120px}.item{font-size:11px;padding:2px 5px}}
+.help table{border:0}.help td,.help th{border:0!important}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="toolbar">
+    <button class="btn" id="bNew" title="New circuit">New</button>
+    <button class="btn" id="bOpen" title="Open a .dig (Digital) or .logic.json file — select several to bring sub-circuits along (Ctrl+O). You can also drag files onto the window.">Open</button>
+    <button class="btn" id="bSave" title="Save file (Ctrl+S)">Save</button>
+    <button class="btn" id="bDig" title="Export as Digital .dig (a .zip if custom components are used)">Export .dig</button>
+    <select class="btn" id="exSel" title="Load example"><option value="">Examples…</option></select>
+    <div class="sep"></div>
+    <button class="btn" id="bUndo" title="Undo (Ctrl+Z)">↶</button>
+    <button class="btn" id="bRedo" title="Redo (Ctrl+Y)">↷</button>
+    <button class="btn" id="bSel" title="Select / move">Select</button>
+    <button class="btn" id="bWire" title="Wire tool (W)">Wire</button>
+    <button class="btn" id="bRot" title="Rotate (R)">⟳ Rotate</button>
+    <button class="btn" id="bDel" title="Delete (Del)">Delete</button>
+    <div class="sep"></div>
+    <button class="btn go" id="bStart" title="Start simulation">▶ Start</button>
+    <button class="btn" id="bRun" title="Run clocks continuously">Run clocks</button>
+    <button class="btn" id="bStep" title="One full clock cycle">Step</button>
+    <button class="btn" id="bGraph" title="Timing diagram">Timing</button>
+    <div class="sep"></div>
+    <button class="btn" id="bTable" title="Truth table & minimal expressions">Truth table</button>
+    <button class="btn" id="bComp" title="Save circuit as reusable component">Save as component</button>
+    <div class="sep"></div>
+    <button class="btn" id="bFit" title="Fit to window">Fit</button>
+    <button class="btn" id="bIEC" title="Toggle gate symbol style">IEEE/IEC</button>
+    <button class="btn" id="bPng" title="Export PNG">PNG</button>
+    <button class="btn" id="bHelp">Help</button>
+    <input type="file" id="fileIn" accept=".dig,.json" multiple style="display:none">
+  </div>
+  <div id="main">
+    <div id="palette"><input type="search" id="pSearch" placeholder="Search components…"><div id="pList"></div></div>
+    <div id="center">
+      <div id="cwrap"><canvas id="cv"></canvas></div>
+      <div id="gwrap"><canvas id="gv"></canvas></div>
+    </div>
+    <div id="insp"></div>
+  </div>
+  <div id="status"><span id="msg"></span><span id="pos"></span></div>
+</div>
+<div id="modal"><div id="modalBox"></div></div>
+
+<script>
+'use strict';
+/* ============================================================
+   Logic Designer — a browser-based digital logic editor/simulator
+   ============================================================ */
+const $=s=>document.querySelector(s);
+let ZM=22, OX=260, OY=140;                       // zoom (px per grid unit), view origin
+const mask=b=>b>=32?0xFFFFFFFF:b<=0?0:Math.pow(2,b)-1;
+const PI=Math.PI;
+
+/* ---------------- state ---------------- */
+let doc={comps:[],wires:[],nid:0};
+let LIB={}, LIBREV=0;
+let rev=0, hist=[], fut=[];
+let selC=new Set(), selW=new Set();
+let mode='edit', tool='select', placing=null, wiring=null, drag=null;
+let mouse={wx:0,wy:0,sx:0,sy:0};
+let sim=null, running=false, spaceDown=false, IEC=false, showGraph=false, samples=[];
+let clipboard=null, editingName=null, dirty=true, held=null, saveT=0;
+
+/* ---------------- geometry helpers ---------------- */
+function rot(r,x,y){switch(r&3){case 0:return[x,y];case 1:return[-y,x];case 2:return[-x,-y];default:return[y,-x];}}
+function unrot(r,x,y){switch(r&3){case 0:return[x,y];case 1:return[y,-x];case 2:return[-x,-y];default:return[-y,x];}}
+function pinWorld(c,pn){const[a,b]=rot(c.r,pn.x,pn.y);return[c.x+a,c.y+b];}
+function toLocal(c,wx,wy){return unrot(c.r,wx-c.x,wy-c.y);}
+function compBBox(c){const L=layoutOf(c);if(!L)return[c.x,c.y,c.x,c.y];const[x0,y0,x1,y1]=L.bx;
+  const pts=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(p=>rot(c.r,p[0],p[1]));
+  const xs=pts.map(p=>c.x+p[0]),ys=pts.map(p=>c.y+p[1]);return[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];}
+function pin(n,x,y,out,bits,o){return Object.assign({n,x,y,out,bits},o||{});}
+
+/* ---------------- component registry ---------------- */
+const T={};
+const CATS=['I/O','Gates','Plexers','Arithmetic','Memory','Wires','Misc'];
+function def(type,cat,name,o){o.type=type;o.cat=cat;o.name=name;T[type]=o;return o;}
+const pBits={k:'bits',l:'Bits',t:'int',min:1,max:32};
+const pLabel={k:'label',l:'Label',t:'text'};
+const pFmt={k:'fmt',l:'Format',t:'select',opts:[['hex','Hex'],['dec','Decimal'],['sdec','Signed'],['bin','Binary']]};
+const FG='#1f2937';
+
+let CR=0;
+function txt(ctx,s,x,y,size,align,base,color){
+  ctx.save();ctx.translate(x,y);ctx.rotate(-CR);ctx.scale(1/ZM,1/ZM);
+  ctx.font=Math.max(1,size*ZM)+'px system-ui,"Segoe UI",sans-serif';
+  ctx.textAlign=align||'center';ctx.textBaseline=base||'middle';ctx.fillStyle=color||'#111827';ctx.fillText(s,0,0);ctx.restore();}
+function fmtV(v,z,bits,fmt){
+  const m=mask(bits);const zz=(z&m)>>>0;
+  if(m&&zz===m)return'Z';if(zz)return'?';
+  if(bits===1)return(v&1)?'1':'0';
+  v=v>>>0;
+  switch(fmt){case'dec':return String(v);
+    case'bin':return v.toString(2).padStart(bits,'0');
+    case'sdec':return String(bits>=32?(v|0):(v>=Math.pow(2,bits-1)?v-Math.pow(2,bits):v));
+    default:return v.toString(16).toUpperCase().padStart(Math.ceil(bits/4),'0');}}
+function rrect(ctx,x0,y0,x1,y1,r){ctx.beginPath();ctx.moveTo(x0+r,y0);ctx.arcTo(x1,y0,x1,y1,r);ctx.arcTo(x1,y1,x0,y1,r);ctx.arcTo(x0,y1,x0,y0,r);ctx.arcTo(x0,y0,x1,y0,r);ctx.closePath();}
+function fs(ctx){ctx.fill();ctx.stroke();}
+
+/* generic labelled box with pin captions */
+function drawBox(ctx,c,L,title,rc){
+  const[x0,y0,x1,y1]=L.bx;ctx.fillStyle='#fff';rrect(ctx,x0,y0,x1,y1,.15);fs(ctx);
+  if(title)txt(ctx,title,(x0+x1)/2,(y0+y1)/2,.55,'center','middle','#9ca3af');
+  for(const p of L.pins){
+    if(p.out){ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(x1,p.y);ctx.stroke();}
+    else if(p.x<=x0){}
+    if(p.l){ if(p.s==='b')txt(ctx,p.l,p.x,y1-.3,.5,'center');
+      else if(p.out)txt(ctx,p.l,x1-.2,p.y,.55,'right');
+      else txt(ctx,p.l,x0+.2+(p.clk?.35:0),p.y,.55,'left');}
+    if(p.clk){ctx.beginPath();ctx.moveTo(x0,p.y-.3);ctx.lineTo(x0+.4,p.y);ctx.lineTo(x0,p.y+.3);ctx.stroke();}
+  }}
+
+/* ---------------- I/O ---------------- */
+function ioFill(ctx,on){ctx.fillStyle=on?'#bbf7d0':'#fff';}
+function valText(ctx,s,cx,cy,w){const sz=Math.min(.75,w/(Math.max(1,s.length)*.62));txt(ctx,s,cx,cy,sz,'center','middle');}
+def('in','I/O','Input',{defaults:{label:'A',bits:1,def:0,fmt:'hex'},
+  props:[pLabel,pBits,{k:'def',l:'Default',t:'int',min:0},pFmt],
+  layout:c=>({pins:[pin('out',2,0,true,c.p.bits)],bx:[0,-.8,2,.8]}),
+  init:c=>({v:(c.p.def>>>0)&mask(c.p.bits)}),
+  ev:rc=>{rc.ov[0]=rc.st.v;},
+  click(rc,s){if(rc.c.p.bits===1)s.setIn(rc,rc.st.v^1);else askValue('Set '+rc.c.p.label,rc.st.v,rc.c.p.bits,v=>s.setIn(rc,v));},
+  draw(ctx,c,L,rc){const v=rc?rc.st.v:c.p.def&mask(c.p.bits);ioFill(ctx,rc&&c.p.bits===1&&v);rrect(ctx,0,-.8,2,.8,.2);fs(ctx);
+    valText(ctx,fmtV(v,0,c.p.bits,c.p.fmt),1,0,1.8);txt(ctx,c.p.label,-.25,0,.7,'right');}});
+def('out','I/O','Output',{defaults:{label:'Y',bits:1,fmt:'hex'},props:[pLabel,pBits,pFmt],
+  layout:c=>({pins:[pin('in',0,0,false,c.p.bits)],bx:[0,-.8,2,.8]}),ev:()=>{},
+  draw(ctx,c,L,rc){const on=rc&&c.p.bits===1&&rc.I[0]&&!rc.Zs[0];ioFill(ctx,on);rrect(ctx,0,-.8,2,.8,.2);fs(ctx);
+    if(rc)valText(ctx,fmtV(rc.I[0],rc.Zs[0],c.p.bits,c.p.fmt),1,0,1.8);txt(ctx,c.p.label,2.25,0,.7,'left');}});
+def('clock','I/O','Clock',{defaults:{label:'C',freq:1},props:[pLabel,{k:'freq',l:'Freq (Hz)',t:'num',min:.05,max:60}],
+  layout:()=>({pins:[pin('out',2,0,true,1)],bx:[0,-.8,2,.8]}),init:()=>({v:0,acc:0}),ev:rc=>{rc.ov[0]=rc.st.v;},
+  click(rc,s){s.setIn(rc,rc.st.v^1);},
+  draw(ctx,c,L,rc){ioFill(ctx,rc&&rc.st.v);rrect(ctx,0,-.8,2,.8,.2);fs(ctx);
+    ctx.beginPath();ctx.moveTo(.3,.4);ctx.lineTo(.3,-.4);ctx.lineTo(.8,-.4);ctx.lineTo(.8,.4);ctx.lineTo(1.3,.4);ctx.lineTo(1.3,-.4);ctx.lineTo(1.7,-.4);ctx.stroke();
+    txt(ctx,c.p.label,-.25,0,.7,'right');}});
+def('const','I/O','Constant',{defaults:{value:1,bits:1,fmt:'hex'},props:[pBits,{k:'value',l:'Value',t:'int',min:0},pFmt],
+  layout:c=>({pins:[pin('out',2,0,true,c.p.bits)],bx:[0,-.6,2,.6]}),ev:rc=>{rc.ov[0]=(rc.c.p.value&mask(rc.c.p.bits))>>>0;},
+  draw(ctx,c){ctx.fillStyle='#f3f4f6';rrect(ctx,0,-.6,2,.6,.2);fs(ctx);valText(ctx,fmtV(c.p.value&mask(c.p.bits),0,c.p.bits,c.p.fmt),1,0,1.8);}});
+def('vdd','I/O','VDD (1)',{defaults:{bits:1},props:[pBits],layout:c=>({pins:[pin('out',0,0,true,c.p.bits)],bx:[-.5,-.8,.5,.2]}),
+  ev:rc=>{rc.ov[0]=mask(rc.c.p.bits);},draw(ctx){ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-.6);ctx.moveTo(-.4,-.6);ctx.lineTo(.4,-.6);ctx.stroke();}});
+def('gnd','I/O','Ground (0)',{defaults:{bits:1},props:[pBits],layout:c=>({pins:[pin('out',0,0,true,c.p.bits)],bx:[-.5,-.2,.5,1]}),
+  ev:rc=>{rc.ov[0]=0;},draw(ctx){ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,.4);ctx.moveTo(-.45,.4);ctx.lineTo(.45,.4);ctx.moveTo(-.3,.6);ctx.lineTo(.3,.6);ctx.moveTo(-.15,.8);ctx.lineTo(.15,.8);ctx.stroke();}});
+def('button','I/O','Button',{defaults:{label:'BTN'},props:[pLabel],layout:()=>({pins:[pin('out',2,0,true,1)],bx:[0,-.8,2,.8]}),
+  init:()=>({v:0}),ev:rc=>{rc.ov[0]=rc.st.v;},down(rc,s){s.setIn(rc,1);},up(rc,s){s.setIn(rc,0);},
+  draw(ctx,c,L,rc){ctx.beginPath();ctx.moveTo(1.4,0);ctx.lineTo(2,0);ctx.stroke();ctx.fillStyle=rc&&rc.st.v?'#86efac':'#e5e7eb';
+    ctx.beginPath();ctx.arc(.8,0,.7,0,2*PI);fs(ctx);txt(ctx,c.p.label,-.1,-1,.6,'left');}});
+def('led','I/O','LED',{defaults:{color:'#ef4444',label:''},props:[pLabel,{k:'color',l:'Color',t:'color'}],
+  layout:()=>({pins:[pin('in',0,0,false,1)],bx:[0,-.8,2,.8]}),ev:()=>{},
+  draw(ctx,c,L,rc){ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(.4,0);ctx.stroke();const on=rc&&rc.I[0]&1;
+    if(on){ctx.save();ctx.shadowColor=c.p.color;ctx.shadowBlur=14;}ctx.fillStyle=on?c.p.color:'#e5e7eb';ctx.beginPath();ctx.arc(1.1,0,.7,0,2*PI);fs(ctx);if(on)ctx.restore();
+    if(c.p.label)txt(ctx,c.p.label,1.1,1.2,.55);}});
+const SEGS=[[.3,0,1,0,'a'],[1,.3,1,.5,'b'],[1,.7,1,.9,'c'],[.3,1,1,1,'d'],[0,.7,0,.9,'e'],[0,.3,0,.5,'f'],[.3,.5,1,.5,'g']];
+function drawDigit(ctx,x,y,w,h,m,dp){
+  ctx.save();ctx.lineCap='round';ctx.lineWidth=.26;
+  const P={a:[0,0,1,0],b:[1,0,1,.5],c:[1,.5,1,1],d:[0,1,1,1],e:[0,.5,0,1],f:[0,0,0,.5],g:[0,.5,1,.5]};
+  'abcdefg'.split('').forEach((k,i)=>{const s=P[k];ctx.strokeStyle=(m>>i)&1?'#ef4444':'#e5e7eb';
+    const ins=.16,dx=s[2]-s[0],dy=s[3]-s[1];
+    const ax=x+s[0]*w+(dx?ins:0)*Math.sign(dx||1)*(dx?1:0),ay=y+s[1]*h+(dy?ins:0)*(dy?1:0);
+    const bx=x+s[2]*w-(dx?ins:0)*(dx?1:0),by=y+s[3]*h-(dy?ins:0)*(dy?1:0);
+    ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();});
+  ctx.fillStyle=dp?'#ef4444':'#e5e7eb';ctx.beginPath();ctx.arc(x+w+.4,y+h,.15,0,2*PI);ctx.fill();ctx.restore();}
+const SEGPOS={g:[0,0],f:[1,0],a:[2,0],b:[3,0],e:[0,7],d:[1,7],c:[2,7],dp:[3,7]};
+function segFrame(ctx,L){ctx.fillStyle='#111827';rrect(ctx,-.5,0,3.5,7,.2);fs(ctx);
+  for(const p of L.pins){const top=p.y===0;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x,top?.45:p.y-.45);ctx.strokeStyle='#9ca3af';ctx.stroke();txt(ctx,p.l,p.x,top?.75:p.y-.75,.45,'center','middle','#9ca3af');}}
+def('seg7','I/O','7-Segment',{defaults:{},props:[],
+  layout:()=>({pins:'abcdefg'.split('').concat(['dp']).map(n=>pin(n,SEGPOS[n][0],SEGPOS[n][1],false,1,{l:n})),bx:[-.5,0,3.5,7]}),ev:()=>{},
+  draw(ctx,c,L,rc){segFrame(ctx,L);let m=0;if(rc)for(let i=0;i<7;i++)if(rc.I[i]&1)m|=1<<i;drawDigit(ctx,.3,1.3,2.2,4.4,m,rc&&rc.I[7]&1);}});
+const HEXSEG=[63,6,91,79,102,109,125,7,127,111,119,124,57,94,121,113];
+def('hex','I/O','Hex Display',{defaults:{},props:[],
+  layout:()=>({pins:[pin('d',2,7,false,4,{l:'d'}),pin('dp',3,7,false,1,{l:'dp'})],bx:[-.5,0,3.5,7]}),ev:()=>{},
+  draw(ctx,c,L,rc){segFrame(ctx,L);drawDigit(ctx,.3,1.0,2.2,4.4,rc?HEXSEG[rc.I[0]&15]:0,rc&&rc.I[1]&1);}});
+
+/* ---------------- gates ---------------- */
+function gateEv(kind,inv){
+  return(rc,I)=>{let r=I[0];
+    for(let i=1;i<I.length;i++){r=kind==='and'?(r&I[i]):kind==='or'?(r|I[i]):(r^I[i]);}
+    if(inv)r=~r;rc.ov[0]=((r&mask(rc.c.p.bits))>>>0);};}
+const gateYs=n=>{const a=[];for(let i=0;i<n;i++)a.push(n===2?2*i:n%2?i:(i<n/2?i:i+1));return a;};
+const gateH=n=>n===1?0:(n%2?n-1:n);
+function drawGate(ctx,c,kind,inv,single){
+  const n=single?1:c.p.inputs,ys=gateYs(n),H0=single?-.6:-.5,H1=gateH(n)+(single?.6:.5),mid=gateH(n)/2,hh=(H1-H0)/2,bw=single?(inv?1.5:2):(inv?2.5:3);
+  ctx.fillStyle='#fff';ctx.beginPath();
+  if(IEC){ctx.rect(0,H0,bw,H1-H0);}
+  else if(single){ctx.moveTo(0,H0);ctx.lineTo(bw,mid);ctx.lineTo(0,H1);ctx.closePath();}
+  else if(kind==='and'){const rx=Math.min(hh,bw*.6);ctx.moveTo(0,H0);ctx.lineTo(bw-rx,H0);ctx.ellipse(bw-rx,mid,rx,hh,0,-PI/2,PI/2);ctx.lineTo(0,H1);ctx.closePath();}
+  else{const x0=kind==='xor'?.3:0,w=bw-x0,cx=w*.5;
+    ctx.moveTo(x0,H0);ctx.bezierCurveTo(x0+w*.55,H0,x0+w*.85,mid-hh*.55,bw,mid);
+    ctx.bezierCurveTo(x0+w*.85,mid+hh*.55,x0+w*.55,H1,x0,H1);ctx.quadraticCurveTo(x0+cx,mid,x0,H0);ctx.closePath();}
+  fs(ctx);
+  if(!IEC&&!single&&kind!=='and'){const x0=kind==='xor'?.3:0,cx=(bw-x0)*.5;
+    for(const y of ys){const t=(H1-y)/(H1-H0),x=x0+2*t*(1-t)*cx;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(Math.max(x,0),y);ctx.stroke();}
+    if(kind==='xor'){ctx.beginPath();ctx.moveTo(0,H1);ctx.quadraticCurveTo(cx,mid,0,H0);ctx.stroke();}}
+  if(inv){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(bw+.25,mid,.25,0,2*PI);fs(ctx);}
+  if(IEC){const lab={and:'&',or:'≥1',xor:'=1',not:'1'};txt(ctx,single?'1':lab[kind],bw/2,mid,.7);}
+  if(c.p.bits>1)txt(ctx,String(c.p.bits),bw/2+.1,single?mid+.35:mid+.7,.5,'center','middle','#2563eb');}
+function gateDef(type,name,kind,inv,single){
+  def(type,'Gates',name,{defaults:single?{bits:1}:{inputs:2,bits:1},
+    props:single?[pBits]:[{k:'inputs',l:'Inputs',t:'int',min:2,max:8},pBits],
+    layout(c){const n=single?1:c.p.inputs,pins=[],ys=gateYs(n);for(let i=0;i<n;i++)pins.push(pin('in'+i,0,ys[i],false,c.p.bits));
+      pins.push(pin('out',single?2:3,gateH(n)/2,true,c.p.bits));return{pins,bx:[0,single?-.6:-.5,single?2:3,gateH(n)+(single?.6:.5)]};},
+    ev:gateEv(kind,inv),draw(ctx,c){drawGate(ctx,c,kind,inv,single);}});}
+gateDef('and','AND','and',false);gateDef('nand','NAND','and',true);gateDef('or','OR','or',false);gateDef('nor','NOR','or',true);
+gateDef('xor','XOR','xor',false);gateDef('xnor','XNOR','xor',true);gateDef('not','NOT','not',true,true);
+def('driver','Gates','Tri-state',{defaults:{bits:1},props:[pBits],
+  layout:c=>({pins:[pin('in',0,0,false,c.p.bits),pin('en',1,1,false,1),pin('out',2,0,true,c.p.bits)],bx:[0,-.7,2,1]}),
+  ev:(rc,I)=>{rc.ov[0]=I[0];rc.oz[0]=(I[1]&1)?0:mask(rc.c.p.bits);},
+  draw(ctx){ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(0,-.7);ctx.lineTo(2,0);ctx.lineTo(0,.7);ctx.closePath();fs(ctx);
+    ctx.beginPath();ctx.moveTo(1,.35);ctx.lineTo(1,1);ctx.stroke();}});
+function pullDef(type,name,up){def(type,'Gates',name,{defaults:{bits:1},props:[pBits],weak:true,
+  layout:c=>({pins:[pin('out',0,0,true,c.p.bits)],bx:[-.5,-.9,.5,.2]}),
+  ev:rc=>{rc.ov[0]=up?mask(rc.c.p.bits):0;},
+  draw(ctx){ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-.1);ctx.lineTo(.25,-.2);ctx.lineTo(-.25,-.4);ctx.lineTo(.25,-.6);ctx.lineTo(0,-.7);ctx.lineTo(0,-.8);ctx.stroke();
+    if(up){ctx.beginPath();ctx.moveTo(-.35,-.8);ctx.lineTo(.35,-.8);ctx.stroke();}else{ctx.beginPath();ctx.moveTo(-.3,-.8);ctx.lineTo(.3,-.8);ctx.moveTo(-.15,-.95);ctx.lineTo(.15,-.95);ctx.stroke();}}});}
+pullDef('pullup','Pull-up',true);pullDef('pulldown','Pull-down',false);
+
+/* ---------------- plexers ---------------- */
+const mxsp=c=>c.p.selBits===1?2:1,mxout=c=>c.p.selBits===1?1:Math.ceil(((1<<c.p.selBits)-1)/2),mxsel=c=>c.p.selBits===1?3:(1<<c.p.selBits);
+def('mux','Plexers','Multiplexer',{defaults:{selBits:1,bits:1},props:[{k:'selBits',l:'Select bits',t:'int',min:1,max:4},pBits],
+  layout(c){const n=1<<c.p.selBits,sp=mxsp(c),pins=[];for(let i=0;i<n;i++)pins.push(pin('d'+i,0,i*sp,false,c.p.bits));
+    pins.push(pin('sel',1,mxsel(c),false,c.p.selBits));pins.push(pin('out',2,mxout(c),true,c.p.bits));return{pins,bx:[0,-.5,2,(n-1)*sp+.5]};},
+  ev(rc,I,Zs){const n=1<<rc.c.p.selBits,s=I[n];rc.ov[0]=s<n?I[s]:0;rc.oz[0]=s<n?Zs[s]:0;},
+  draw(ctx,c,L){const n=1<<c.p.selBits,sp=mxsp(c),H=(n-1)*sp;ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(0,-.5);ctx.lineTo(2,0);ctx.lineTo(2,H);ctx.lineTo(0,H+.5);ctx.closePath();fs(ctx);
+    ctx.beginPath();ctx.moveTo(1,H+.25);ctx.lineTo(1,mxsel(c));ctx.stroke();
+    for(let i=0;i<n;i++)txt(ctx,String(i),.25,i*sp,.5,'left','middle','#6b7280');}});
+def('demux','Plexers','Demultiplexer',{defaults:{selBits:1,bits:1},props:[{k:'selBits',l:'Select bits',t:'int',min:1,max:4},pBits],
+  layout(c){const n=1<<c.p.selBits,sp=mxsp(c),pins=[pin('in',0,mxout(c),false,c.p.bits),pin('sel',1,mxsel(c),false,c.p.selBits)];
+    for(let i=0;i<n;i++)pins.push(pin('o'+i,2,i*sp,true,c.p.bits));return{pins,bx:[0,-.5,2,(n-1)*sp+.5]};},
+  ev(rc,I){const n=1<<rc.c.p.selBits,s=I[1];for(let i=0;i<n;i++)rc.ov[i]=s===i?I[0]:0;},
+  draw(ctx,c){const n=1<<c.p.selBits,sp=mxsp(c),H=(n-1)*sp;ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(2,-.5);ctx.lineTo(2,H+.5);ctx.lineTo(0,H);ctx.closePath();fs(ctx);
+    ctx.beginPath();ctx.moveTo(1,H+.25);ctx.lineTo(1,mxsel(c));ctx.stroke();for(let i=0;i<n;i++)txt(ctx,String(i),1.75,i*sp,.5,'right','middle','#6b7280');}});
+def('decoder','Plexers','Decoder',{defaults:{selBits:2},props:[{k:'selBits',l:'Select bits',t:'int',min:1,max:4}],
+  layout(c){const n=1<<c.p.selBits,pins=[];for(let i=0;i<n;i++)pins.push(pin('o'+i,2,i,true,1,{l:String(i)}));pins.push(pin('sel',1,n,false,c.p.selBits,{s:'b'}));return{pins,bx:[0,-.5,2,n-.5]};},
+  ev(rc,I){const n=1<<rc.c.p.selBits;for(let i=0;i<n;i++)rc.ov[i]=I[n]===i?1:0;},draw(ctx,c,L){drawBox(ctx,c,L,'');const n=1<<c.p.selBits;ctx.beginPath();ctx.moveTo(1,n-.5);ctx.lineTo(1,n);ctx.stroke();}});
+
+/* ---------------- arithmetic ---------------- */
+def('add','Arithmetic','Adder',{defaults:{bits:4},props:[pBits],
+  layout:c=>({pins:[pin('a',0,0,false,c.p.bits,{l:'a'}),pin('b',0,1,false,c.p.bits,{l:'b'}),pin('cin',0,2,false,1,{l:'c_i'}),
+    pin('s',3,0,true,c.p.bits,{l:'s'}),pin('cout',3,1,true,1,{l:'c_o'})],bx:[0,-.5,3,2.5]}),
+  ev(rc,I){const m=mask(rc.c.p.bits),t=I[0]+I[1]+(I[2]&1);rc.ov[0]=t%(m+1);rc.ov[1]=t>m?1:0;},draw(ctx,c,L){drawBox(ctx,c,L,'+');}});
+def('sub','Arithmetic','Subtractor',{defaults:{bits:4},props:[pBits],
+  layout:c=>({pins:[pin('a',0,0,false,c.p.bits,{l:'a'}),pin('b',0,1,false,c.p.bits,{l:'b'}),pin('bin',0,2,false,1,{l:'c_i'}),
+    pin('s',3,0,true,c.p.bits,{l:'s'}),pin('bout',3,1,true,1,{l:'c_o'})],bx:[0,-.5,3,2.5]}),
+  ev(rc,I){const M=mask(rc.c.p.bits)+1,t=I[0]-I[1]-(I[2]&1);rc.ov[0]=((t%M)+M)%M;rc.ov[1]=t<0?1:0;},draw(ctx,c,L){drawBox(ctx,c,L,'−');}});
+def('mul','Arithmetic','Multiplier',{defaults:{bits:4},props:[pBits],
+  layout:c=>({pins:[pin('a',0,0,false,c.p.bits,{l:'a'}),pin('b',0,2,false,c.p.bits,{l:'b'}),pin('out',3,1,true,c.p.bits,{l:'a·b'})],bx:[0,-.5,3,2.5]}),
+  ev(rc,I){rc.ov[0]=(Math.imul(I[0],I[1])&mask(rc.c.p.bits))>>>0;},draw(ctx,c,L){drawBox(ctx,c,L,'×');}});
+def('cmp','Arithmetic','Comparator',{defaults:{bits:4,signed:false},props:[pBits,{k:'signed',l:'Signed',t:'bool'}],
+  layout:c=>({pins:[pin('a',0,0,false,c.p.bits,{l:'a'}),pin('b',0,1,false,c.p.bits,{l:'b'}),
+    pin('gt',3,0,true,1,{l:'>'}),pin('eq',3,1,true,1,{l:'='}),pin('lt',3,2,true,1,{l:'<'})],bx:[0,-.5,3,2.5]}),
+  ev(rc,I){const b=rc.c.p.bits;let x=I[0],y=I[1];if(rc.c.p.signed){const h=Math.pow(2,b-1);if(x>=h)x-=2*h;if(y>=h)y-=2*h;}
+    rc.ov[0]=x>y?1:0;rc.ov[1]=x===y?1:0;rc.ov[2]=x<y?1:0;},draw(ctx,c,L){drawBox(ctx,c,L,'');}});
+
+/* ---------------- memory ---------------- */
+const edge=(rc,k,v)=>{const p=rc.st[k];rc.st[k]=v;return p===0&&v===1;};
+def('dff','Memory','D Flip-Flop',{defaults:{bits:1},props:[pBits],
+  layout:c=>({pins:[pin('D',0,0,false,c.p.bits,{l:'D'}),pin('C',0,1,false,1,{l:'C',clk:1}),pin('Q',3,0,true,c.p.bits,{l:'Q'}),pin('nQ',3,1,true,c.p.bits,{l:'¬Q'})],bx:[0,-.5,3,1.5]}),
+  init:()=>({q:0}),seq:true,
+  ev(rc,I){const s=rc.st,m=mask(rc.c.p.bits);if(edge(rc,'pc',I[1]&1))s.q=I[0];rc.ov[0]=s.q;rc.ov[1]=(~s.q&m)>>>0;},draw(ctx,c,L){drawBox(ctx,c,L,'');}});
+def('jkff','Memory','JK Flip-Flop',{defaults:{},props:[],
+  layout:()=>({pins:[pin('J',0,0,false,1,{l:'J'}),pin('C',0,1,false,1,{l:'C',clk:1}),pin('K',0,2,false,1,{l:'K'}),pin('Q',3,0,true,1,{l:'Q'}),pin('nQ',3,2,true,1,{l:'¬Q'})],bx:[0,-.5,3,2.5]}),
+  init:()=>({q:0}),seq:true,
+  ev(rc,I){const s=rc.st;if(edge(rc,'pc',I[1]&1)){const j=I[0]&1,k=I[2]&1;if(j&&k)s.q^=1;else if(j)s.q=1;else if(k)s.q=0;}rc.ov[0]=s.q;rc.ov[1]=s.q^1;},draw(ctx,c,L){drawBox(ctx,c,L,'');}});
+def('tff','Memory','T Flip-Flop',{defaults:{},props:[],
+  layout:()=>({pins:[pin('T',0,0,false,1,{l:'T'}),pin('C',0,1,false,1,{l:'C',clk:1}),pin('Q',3,0,true,1,{l:'Q'}),pin('nQ',3,1,true,1,{l:'¬Q'})],bx:[0,-.5,3,1.5]}),
+  init:()=>({q:0}),seq:true,
+  ev(rc,I){const s=rc.st;if(edge(rc,'pc',I[1]&1)&&(I[0]&1))s.q^=1;rc.ov[0]=s.q;rc.ov[1]=s.q^1;},draw(ctx,c,L){drawBox(ctx,c,L,'');}});
+def('rsff','Memory','RS Flip-Flop',{defaults:{},props:[],
+  layout:()=>({pins:[pin('S',0,0,false,1,{l:'S'}),pin('R',0,2,false,1,{l:'R'}),pin('Q',3,0,true,1,{l:'Q'}),pin('nQ',3,2,true,1,{l:'¬Q'})],bx:[0,-.5,3,2.5]}),
+  init:()=>({q:0}),
+  ev(rc,I){const s=rc.st,S=I[0]&1,R=I[1]&1;if(S&&!R)s.q=1;else if(R&&!S)s.q=0;
+    if(S&&R){rc.ov[0]=0;rc.ov[1]=0;}else{rc.ov[0]=s.q;rc.ov[1]=s.q^1;}},draw(ctx,c,L){drawBox(ctx,c,L,'');}});
+def('reg','Memory','Register',{defaults:{bits:4},props:[pBits],
+  layout:c=>({pins:[pin('D',0,0,false,c.p.bits,{l:'D'}),pin('C',0,1,false,1,{l:'C',clk:1}),pin('en',0,2,false,1,{l:'en'}),pin('Q',3,0,true,c.p.bits,{l:'Q'})],bx:[0,-.5,3,2.5]}),
+  init:()=>({q:0}),seq:true,
+  ev(rc,I){const s=rc.st;if(edge(rc,'pc',I[1]&1)&&(I[2]&1))s.q=I[0];rc.ov[0]=s.q;},draw(ctx,c,L){drawBox(ctx,c,L,'REG');}});
+def('counter','Memory','Counter',{defaults:{bits:4},props:[pBits],
+  layout:c=>({pins:[pin('en',0,0,false,1,{l:'en'}),pin('C',0,1,false,1,{l:'C',clk:1}),pin('clr',0,2,false,1,{l:'clr'}),pin('out',3,0,true,c.p.bits,{l:'out'}),pin('ovf',3,1,true,1,{l:'ovf'})],bx:[0,-.5,3,2.5]}),
+  init:()=>({q:0}),seq:true,
+  ev(rc,I){const s=rc.st,m=mask(rc.c.p.bits),e=edge(rc,'pc',I[1]&1);if(I[2]&1)s.q=0;else if(e&&(I[0]&1))s.q=((s.q+1)&m)>>>0;
+    rc.ov[0]=s.q;rc.ov[1]=(s.q===m&&(I[0]&1))?1:0;},draw(ctx,c,L){drawBox(ctx,c,L,'CTR');}});
+const parseData=s=>String(s||'').split(/[\s,;]+/).filter(Boolean).map(x=>parseInt(x,16)>>>0);
+def('rom','Memory','ROM',{defaults:{addrBits:4,bits:8,data:'0 1 2 3 4 5 6 7 8 9 A B C D E F'},
+  props:[{k:'addrBits',l:'Addr bits',t:'int',min:1,max:16},pBits,{k:'data',l:'Data (hex)',t:'textarea'}],
+  layout:c=>({pins:[pin('A',0,0,false,c.p.addrBits,{l:'A'}),pin('sel',0,2,false,1,{l:'sel'}),pin('D',3,1,true,c.p.bits,{l:'D'})],bx:[0,-.5,3,2.5]}),
+  init:c=>({d:parseData(c.p.data)}),ev(rc,I){rc.ov[0]=((rc.st.d[I[0]]||0)&mask(rc.c.p.bits))>>>0;rc.oz[0]=(I[1]&1)?0:mask(rc.c.p.bits);},draw(ctx,c,L){drawBox(ctx,c,L,'ROM');}});
+def('ram','Memory','RAM',{defaults:{addrBits:4,bits:8},props:[{k:'addrBits',l:'Addr bits',t:'int',min:1,max:16},pBits],
+  layout:c=>({pins:[pin('A',0,0,false,c.p.addrBits,{l:'A'}),pin('Din',0,1,false,c.p.bits,{l:'Din'}),pin('str',0,2,false,1,{l:'str'}),
+    pin('C',0,3,false,1,{l:'C',clk:1}),pin('ld',0,4,false,1,{l:'ld'}),pin('D',3,0,true,c.p.bits,{l:'D'})],bx:[0,-.5,3,4.5]}),
+  init:()=>({mem:{}}),seq:true,
+  ev(rc,I){const s=rc.st;if(edge(rc,'pc',I[3]&1)&&(I[2]&1))s.mem[I[0]]=I[1];rc.ov[0]=s.mem[I[0]]||0;rc.oz[0]=(I[4]&1)?0:mask(rc.c.p.bits);},
+  draw(ctx,c,L){drawBox(ctx,c,L,'RAM');}});
+
+/* ---------------- wires & misc ---------------- */
+function parseParts(s){const o=[];for(const t of String(s).split(',')){const m=t.trim().match(/^(\d+)\s*\*\s*(\d+)$/);if(m){for(let i=0;i<+m[2]&&o.length<32;i++)o.push(+m[1]);}else{const v=parseInt(t,10);if(v>0)o.push(v);}}return o.filter(x=>x<=32).slice(0,32);}
+def('splitter','Wires','Splitter/Merger',{defaults:{inp:'4',outp:'1,1,1,1'},
+  props:[{k:'inp',l:'Input widths',t:'text'},{k:'outp',l:'Output widths',t:'text'}],
+  layout(c){const a=parseParts(c.p.inp),b=parseParts(c.p.outp),pins=[];
+    a.forEach((w,i)=>pins.push(pin('i'+i,0,i,false,w)));b.forEach((w,j)=>pins.push(pin('o'+j,1,j,true,w)));
+    return{pins,bx:[0,-.5,1,Math.max(a.length,b.length,1)-.5],a,b};},
+  init:c=>({a:parseParts(c.p.inp),b:parseParts(c.p.outp)}),
+  ev(rc,I,Zs){const s=rc.st;let v=0,z=0,sh=0;s.a.forEach((w,i)=>{const p=Math.pow(2,sh);v+=(I[i]%Math.pow(2,w))*p;z+=(Zs[i]%Math.pow(2,w))*p;sh+=w;});
+    let off=0;s.b.forEach((w,j)=>{const d=Math.pow(2,off),M=Math.pow(2,w);rc.ov[j]=Math.floor(v/d)%M;rc.oz[j]=Math.floor(z/d)%M;off+=w;});},
+  draw(ctx,c,L){const h=Math.max(L.a.length,L.b.length,1);ctx.fillStyle='#374151';ctx.fillRect(.4,-.5,.2,h);
+    let o=0;L.a.forEach((w,i)=>{ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(.4,i);ctx.stroke();if(L.a.length<=8)txt(ctx,w>1?o+'-'+(o+w-1):String(o),.35,i-.28,.38,'right','middle','#6b7280');o+=w;});
+    o=0;L.b.forEach((w,j)=>{ctx.beginPath();ctx.moveTo(.6,j);ctx.lineTo(1,j);ctx.stroke();if(L.b.length<=8)txt(ctx,w>1?o+'-'+(o+w-1):String(o),.65,j-.28,.38,'left','middle','#6b7280');o+=w;});
+    const ta=L.a.reduce((x,y)=>x+y,0),tb=L.b.reduce((x,y)=>x+y,0);if(ta!==tb)txt(ctx,'width mismatch '+ta+'≠'+tb,.5,h,.5,'center','middle','#dc2626');}});
+def('tunnel','Wires','Tunnel',{defaults:{name:'N'},props:[{k:'name',l:'Net name',t:'text'}],
+  layout(c){const w=Math.max(1.6,c.p.name.length*.45+.9);return{pins:[{n:'t',x:0,y:0,out:false,bits:0,pass:true}],bx:[0,-.5,w,.5],w};},
+  draw(ctx,c,L){ctx.fillStyle='#fef9c3';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(.45,-.5);ctx.lineTo(L.w,-.5);ctx.lineTo(L.w,.5);ctx.lineTo(.45,.5);ctx.closePath();fs(ctx);
+    txt(ctx,c.p.name,(L.w+.45)/2,0,.65);}});
+def('text','Misc','Text note',{defaults:{text:'Note',size:.8},props:[{k:'text',l:'Text',t:'textarea'},{k:'size',l:'Size',t:'num',min:.4,max:3}],
+  layout(c){const ls=String(c.p.text).split('\n'),w=Math.max(1,Math.max(...ls.map(l=>l.length))*.52*c.p.size),h=ls.length*c.p.size*1.3;return{pins:[],bx:[0,-c.p.size*.65,w,-c.p.size*.65+h],ls};},
+  draw(ctx,c,L){L.ls.forEach((l,i)=>txt(ctx,l,0,i*c.p.size*1.3,c.p.size,'left','middle','#374151'));}});
+
+/* ---------------- custom (sub-circuit) components ---------------- */
+function customInterface(circ){
+  const srt=(a,b)=>a.y-b.y||a.x-b.x;
+  const ord=a=>circ.fileOrder?a:a.sort(srt);
+  const ins=ord(circ.comps.filter(c=>c.type==='in')).map(c=>({id:c.id,label:c.p.label||'in',bits:c.p.bits}));
+  const outs=ord(circ.comps.filter(c=>c.type==='out')).map(c=>({id:c.id,label:c.p.label||'out',bits:c.p.bits}));
+  return{ins,outs};}
+const SUBDEF={cat:'Custom',name:'Custom',sub:true,defaults:{},props:[],
+  layout(c){const name=c.type.slice(4),circ=LIB[name];if(!circ)return{pins:[],bx:[0,-.5,4,1.5],missing:true,name};
+    if(circ.shape){const f=customInterface(circ),pins=[];f.ins.forEach((it,i)=>{const q=circ.shape.pins[it.label]||[0,i];pins.push(pin(it.label,q[0],q[1],false,it.bits,{l:it.label}));});
+      f.outs.forEach((it,i)=>{const q=circ.shape.pins[it.label]||[circ.shape.box[2],i];pins.push(pin(it.label,q[0],q[1],true,it.bits,{l:it.label}));});return{pins,bx:circ.shape.box.slice(),name,shaped:true};}
+    const f=customInterface(circ),li=Math.max(0,...f.ins.map(i=>i.label.length)),lo=Math.max(0,...f.outs.map(i=>i.label.length));
+    const w=circ.shapeW||Math.max(3,Math.ceil((li+lo)*.33+1.6)),h=Math.max(f.ins.length,f.outs.length,1),pins=[];
+    f.ins.forEach((it,i)=>pins.push(pin(it.label,0,i,false,it.bits,{l:it.label})));
+    f.outs.forEach((it,i)=>pins.push(pin(it.label,w,i,true,it.bits,{l:it.label})));
+    return{pins,bx:[0,-.5,w,h-.5],name};},
+  ev(rc,I,Zs){const s=rc.sub;if(!s)return;rc.subIn.forEach((r,k)=>{if(r)r.st.v=I[k];});s.settle();
+    rc.subOut.forEach((r,k)=>{rc.ov[k]=r?r.I[0]:0;rc.oz[k]=r?r.Zs[0]:0;});},
+  draw(ctx,c,L){ctx.fillStyle=L.missing?'#fee2e2':'#f0f9ff';if(L.shaped){const b=L.bx;rrect(ctx,b[0],b[1],b[2],b[3],.1);fs(ctx);for(const p of L.pins){const left=p.x<=b[0]+.01,right=p.x>=b[2]-.01,top=p.y<=b[1]+.01;txt(ctx,p.l,left?p.x+.2:right?p.x-.2:p.x,left||right?p.y:top?p.y+.35:p.y-.35,.5,left?'left':right?'right':'center');}}else drawBox(ctx,c,L,'');txt(ctx,L.name+(L.missing?' (missing)':''),(L.bx[0]+L.bx[2])/2,L.bx[1]-.35,.6,'center','middle','#1d4ed8');}};
+function getDef(type){return type.startsWith('sub:')?SUBDEF:(T[type]||null);}
+const LC=new WeakMap();
+function layoutOf(c){const d=getDef(c.type);if(!d)return null;const k=LIBREV+'|'+c.type+'|'+JSON.stringify(c.p);
+  const e=LC.get(c);if(e&&e.k===k)return e.L;const L=d.layout(c);LC.set(c,{k,L});return L;}
+
+/* ---------------- connectivity ---------------- */
+function buildConn(circ){
+  const idx=new Map(),par=[];
+  const nd=(x,y)=>{const k=x+','+y;let i=idx.get(k);if(i===undefined){i=par.length;par.push(i);idx.set(k,i);}return i;};
+  const find=i=>{while(par[i]!==i){par[i]=par[par[i]];i=par[i];}return i;};
+  const un=(a,b)=>{a=find(a);b=find(b);if(a!==b)par[a]=b;};
+  const endCnt=new Map(),pinCnt=new Map(),tun=[];
+  const bump=(m,k)=>m.set(k,(m.get(k)||0)+1);
+  for(const w of circ.wires){un(nd(w.x1,w.y1),nd(w.x2,w.y2));bump(endCnt,w.x1+','+w.y1);bump(endCnt,w.x2+','+w.y2);}
+  for(const c of circ.comps){const L=layoutOf(c);if(!L)continue;
+    for(const pn of L.pins){const[x,y]=pinWorld(c,pn);const i=nd(x,y);bump(pinCnt,x+','+y);if(c.type==='tunnel')tun.push([c.p.name,i]);}}
+  const through=new Map();
+  for(const[k,i]of[...idx]){const[x,y]=k.split(',').map(Number);
+    for(const w of circ.wires){let on=false;
+      if(w.x1===w.x2&&x===w.x1&&y>Math.min(w.y1,w.y2)&&y<Math.max(w.y1,w.y2))on=true;
+      else if(w.y1===w.y2&&y===w.y1&&x>Math.min(w.x1,w.x2)&&x<Math.max(w.x1,w.x2))on=true;
+      if(on){un(i,nd(w.x1,w.y1));bump(through,k);}}}
+  const tn=new Map();for(const[n,i]of tun){if(tn.has(n))un(i,tn.get(n));else tn.set(n,i);}
+  const net=new Map();let n=0;
+  const netOfNode=i=>{const r=find(i);if(!net.has(r))net.set(r,n++);return net.get(r);};
+  for(let i=0;i<par.length;i++)netOfNode(i);
+  const dots=[];for(const[k]of idx){const d=(endCnt.get(k)||0)+2*(through.get(k)||0)+(pinCnt.get(k)||0);if(d>=3){dots.push(k.split(',').map(Number));}}
+  return{n,dots,netAt:(x,y)=>{const i=idx.get(x+','+y);return i===undefined?-1:netOfNode(i);},
+    wireNet:w=>netOfNode(idx.get(w.x1+','+w.y1)),has:(x,y)=>idx.has(x+','+y)};}
+let connCache=null,connRev=-1;
+function getConn(){if(!connCache||connRev!==rev){connCache=buildConn(doc);connRev=rev;}return connCache;}
+
+/* ---------------- simulator ---------------- */
+class Sim{
+  constructor(circ,depth){
+    depth=depth||0;this.circ=circ;this.depth=depth;this.conn=buildConn(circ);const nn=this.conn.n;
+    this.nv=new Array(nn).fill(0);this.nz=new Array(nn).fill(0);this.nbits=new Array(nn).fill(0);
+    this.nmis=new Array(nn).fill(false);this.nshort=new Array(nn).fill(false);
+    this.drv=Array.from({length:nn},()=>[]);
+    this.rcs=[];this.rcMap=new Map();this.rcById=new Map();this.seqs=[];this.combs=[];this.clocks=[];this.signals=[];this.unstable=false;
+    for(const c of circ.comps){
+      const d=getDef(c.type);if(!d)continue;const L=layoutOf(c);
+      const rc={c,d,L,ins:[],inb:[],outs:[],outb:[],ov:[],oz:[],I:[],Zs:[],st:d.init?d.init(c):{},sub:null,subIn:null,subOut:null};
+      for(const pn of L.pins){const[x,y]=pinWorld(c,pn);const net=this.conn.netAt(x,y);
+        if(pn.bits>0){if(this.nbits[net]&&this.nbits[net]!==pn.bits)this.nmis[net]=true;this.nbits[net]=Math.max(this.nbits[net],pn.bits);}
+        if(pn.pass)continue;
+        if(pn.out){this.drv[net].push([rc,rc.outs.length]);rc.outs.push(net);rc.outb.push(pn.bits);rc.ov.push(0);rc.oz.push(0);}
+        else{rc.ins.push(net);rc.inb.push(pn.bits);rc.I.push(0);rc.Zs.push(0);}}
+      if(d.sub){const lib=LIB[c.type.slice(4)];
+        if(lib&&depth<6){rc.sub=new Sim(lib,depth+1);const f=customInterface(lib);
+          rc.subIn=f.ins.map(i=>rc.sub.rcById.get(i.id));rc.subOut=f.outs.map(i=>rc.sub.rcById.get(i.id));}}
+      this.rcs.push(rc);this.rcMap.set(c,rc);this.rcById.set(c.id,rc);
+      if(d.ev){(d.seq?this.seqs:this.combs).push(rc);}
+      if(c.type==='clock')this.clocks.push(rc);
+      if(c.type==='in'||c.type==='out'||c.type==='clock')this.signals.push(rc);
+    }
+    this.signals.sort((a,b)=>a.c.y-b.c.y||a.c.x-b.c.x);
+    for(let n=0;n<nn;n++){this.nz[n]=mask(this.nbits[n]);}
+    this.settle();
+  }
+  updateNet(n){
+    const m=mask(this.nbits[n]);let v=0,z=m,short=false,wv=0,wm=0;
+    for(const[rc,k]of this.drv[n]){const dz=rc.oz[k]&m,dv=rc.ov[k]&m,drive=(~dz)&m;
+      if(rc.d.weak){wm|=drive;wv|=dv&drive;continue;}
+      const ov=drive&~z&m;if(ov&&((v^dv)&ov))short=true;
+      v=(v&~drive)|(dv&drive);z=z&~drive;}
+    const wb=z&wm;v|=wv&wb;z&=~wb;v=(v&~z)>>>0;z=z>>>0;
+    this.nv[n]=v;this.nz[n]=z;this.nshort[n]=short;}
+  readIn(rc){for(let k=0;k<rc.ins.length;k++){const n=rc.ins[k],m=mask(rc.inb[k]);rc.I[k]=(this.nv[n]&m)>>>0;rc.Zs[k]=(this.nz[n]&m)>>>0;}}
+  drive(rc){for(let k=0;k<rc.outs.length;k++)this.updateNet(rc.outs[k]);}
+  settle(){
+    this.unstable=false;let it=0;
+    while(true){
+      if(++it>400){this.unstable=true;break;}
+      let ch=false;
+      const S=this.seqs;
+      for(const rc of S){this.readIn(rc);rc._ov=rc.ov.slice();rc._oz=rc.oz.slice();rc.d.ev(rc,rc.I,rc.Zs);}
+      for(const rc of S){let d=false;for(let k=0;k<rc.ov.length;k++)if(rc.ov[k]!==rc._ov[k]||rc.oz[k]!==rc._oz[k])d=true;if(d){ch=true;this.drive(rc);}}
+      for(const rc of this.combs){this.readIn(rc);const ov=rc.ov.slice(),oz=rc.oz.slice();rc.d.ev(rc,rc.I,rc.Zs);
+        let d=false;for(let k=0;k<ov.length;k++)if(rc.ov[k]!==ov[k]||rc.oz[k]!==oz[k])d=true;
+        if(d||it===1){if(d)ch=true;this.drive(rc);}}
+      if(!ch&&it>1)break;
+    }
+  }
+  setIn(rc,v){rc.st.v=v;this.settle();rec();dirty=true;}
+  problems(){const out=[];for(let n=0;n<this.nv.length;n++){if(this.nshort[n])out.push('short circuit');if(this.nmis[n])out.push('bit-width mismatch');}
+    if(this.unstable)out.push('circuit does not stabilise (oscillation)');
+    for(const rc of this.rcs)if(rc.sub){const p=rc.sub.problems();if(p.length)out.push('inside '+rc.L.name+': '+p[0]);}return out;}
+}
+
+/* ---------------- history / persistence ---------------- */
+function touch(){rev++;dirty=true;clearTimeout(saveT);saveT=setTimeout(autosave,500);syncButtons();}
+function pushUndo(){hist.push(JSON.stringify(doc));if(hist.length>200)hist.shift();fut.length=0;touch();}
+function restore(s){doc=JSON.parse(s);selC.clear();selW.clear();touch();updateInspector();}
+function undo(){if(mode!=='edit'||!hist.length)return;fut.push(JSON.stringify(doc));restore(hist.pop());}
+function redo(){if(mode!=='edit'||!fut.length)return;hist.push(JSON.stringify(doc));restore(fut.pop());}
+function autosave(){try{localStorage.setItem('logic-designer-v1',JSON.stringify({doc,lib:LIB,iec:IEC}));}catch(e){}}
+function loadAuto(){try{const s=JSON.parse(localStorage.getItem('logic-designer-v1')||'null');if(s&&s.doc){doc=s.doc;LIB=s.lib||{};IEC=!!s.iec;LIBREV++;return true;}}catch(e){}return false;}
+
+//<<DIGIMPORT
+/* ---------------- Digital (.dig) importer ---------------- */
+const dkids=(n,name)=>{const r=[];if(!n)return r;for(let c=n.firstChild;c;c=c.nextSibling)if(c.nodeType===1&&(!name||c.nodeName===name))r.push(c);return r;};
+const dpos=n=>{const p=dkids(n,'pos')[0];return p?[+p.getAttribute('x'),+p.getAttribute('y')]:[0,0];};
+function digRef(n,path){ // XStream relative back-reference
+  for(const part of path.split('/')){if(part==='..'){n=n.parentNode;continue;}if(!part||part==='.')continue;
+    const m=part.match(/^([^\[]+)(?:\[(\d+)\])?$/);const idx=m[2]?+m[2]:1;let k=0,f=null;
+    for(let c=n.firstChild;c;c=c.nextSibling)if(c.nodeType===1&&c.nodeName===m[1]&&++k===idx){f=c;break;}
+    if(!f)return null;n=f;}
+  return n;}
+function digValue(v,depth){
+  depth=depth||0;
+  if(v.getAttribute&&v.getAttribute('reference')&&depth<5){const r=digRef(v,v.getAttribute('reference'));if(r)return digValue(r,depth+1);}
+  const tn=v.nodeName,t=v.textContent.trim();
+  switch(tn){
+    case'int':case'long':return Number(t);
+    case'boolean':return t==='true';
+    case'rotation':return +v.getAttribute('rotation');
+    case'inValue':{const x=dkids(v,'value')[0];return x?Number(x.textContent):0;}
+    case'awt-color':{const g=n=>{const e=dkids(v,n)[0];return e?+e.textContent:0;};return'#'+[g('red'),g('green'),g('blue')].map(x=>x.toString(16).padStart(2,'0')).join('');}
+    case'shape':return digShape(v);
+    case'data':case'string':return v.textContent;
+    default:return t;}}
+function digAttrs(n){const o={};for(const e of dkids(n,'entry')){const k=dkids(e);if(k.length<2)continue;o[k[0].textContent]=digValue(k[1]);}return o;}
+function digShape(v){const pins={};let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const ext=(x,y)=>{x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);};
+  for(const e of dkids(dkids(v,'pins')[0],'entry')){const k=dkids(e);const pn=dkids(k[1],'pos')[0];if(!pn)continue;const x=+pn.getAttribute('x')/20,y=+pn.getAttribute('y')/20;pins[k[0].textContent]=[x,y];ext(x,y);}
+  const walk=n=>{for(const c of dkids(n)){if(c.nodeName==='poly'&&c.getAttribute&&c.getAttribute('path')){const nums=c.getAttribute('path').match(/-?\d+(\.\d+)?/g)||[];for(let i=0;i+1<nums.length;i+=2)ext(+nums[i]/20,+nums[i+1]/20);}walk(c);}};
+  walk(dkids(v,'drawables')[0]);
+  if(x0>1e8)return null;return{pins,box:[Math.min(0,x0),Math.min(0,y0),x1,y1]};}
+function parseDig(xml){
+  const d=new DOMParser().parseFromString(xml,'text/xml');const root=d.documentElement;
+  if(!root||root.nodeName!=='circuit'||d.getElementsByTagName('parsererror').length)throw new Error('not a Digital circuit file');
+  const els=dkids(dkids(root,'visualElements')[0],'visualElement').map(ve=>({name:(dkids(ve,'elementName')[0]||{textContent:''}).textContent,attrs:digAttrs(dkids(ve,'elementAttributes')[0]),pos:dpos(ve)}));
+  const wires=dkids(dkids(root,'wires')[0],'wire').map(w=>{const a=dkids(w,'p1')[0],b=dkids(w,'p2')[0];return[+a.getAttribute('x'),+a.getAttribute('y'),+b.getAttribute('x'),+b.getAttribute('y')];});
+  return{attrs:digAttrs(dkids(root,'attributes')[0]),els,wires};}
+const DIGGATES={And:'and',NAnd:'nand',Or:'or',NOr:'nor',XOr:'xor',XNOr:'xnor',Not:'not'};
+const DIGSIMPLE={Driver:'driver',PullUp:'pullup',PullDown:'pulldown',Decoder:'decoder',Add:'add',Sub:'sub',Mul:'mul',Comparator:'cmp',D_FF:'dff',JK_FF:'jkff',T_FF:'tff',RS_FF:'rsff',Register:'reg',Counter:'counter',Multiplexer:'mux',Demultiplexer:'demux','Seven-Seg':'seg7','Seven-Seg-Hex':'hex'};
+const DIGIGNORE=new Set(['Testcase','Rectangle','Circle','Data','Probe','Measurement','Break','Reset','Stop','Out_Open','Delay_Debug']);
+/* convert a parsed Digital circuit into our model. ctx.sub(fileName) -> true if component is available */
+function convertDig(P,ctx){
+  const comps=[],wires=[];let nid=0;const warn=ctx.warn;
+  for(const el of P.els){
+    const a=el.attrs,n=el.name;if(DIGIGNORE.has(n))continue;
+    const rotN=(a.rotation||0)&3,r=(4-rotN)&3;let type=null,p={},anc=[0,0];
+    const bits=a.Bits||1;
+    if(n==='In'){type='in';p={label:a.Label||'',bits,def:a.InDefault||a.Default||0};anc=[2,0];}
+    else if(n==='Out'){type='out';p={label:a.Label||'',bits};}
+    else if(n==='Clock'){type='clock';p={label:a.Label||'',freq:a.Frequency||1};anc=[2,0];}
+    else if(n==='Const'){type='const';p={value:a.Value===undefined?1:a.Value,bits};anc=[2,0];}
+    else if(n==='VDD'){type='vdd';p={bits};}
+    else if(n==='Ground'){type='gnd';p={bits};}
+    else if(n==='Button'){type='button';p={label:a.Label||''};anc=[2,0];}
+    else if(n==='LED'){type='led';p={label:a.Label||'',color:a.Color||'#ff0000'};}
+    else if(DIGGATES[n]){type=DIGGATES[n];p={bits};if(n!=='Not')p.inputs=a.Inputs||2;
+      if(a.inverterConfig)warn('Inverted gate inputs are not supported ('+n+')');}
+    else if(DIGSIMPLE[n]){type=DIGSIMPLE[n];
+      p={bits};if(a['Selector Bits']!==undefined||n==='Multiplexer'||n==='Demultiplexer'||n==='Decoder')p.selBits=a['Selector Bits']||1;
+      if(n==='Comparator')p.signed=!!a.signed;
+      if(n==='Decoder'){delete p.bits;}}
+    else if(n==='ROM'||n==='EEPROM'){type='rom';p={addrBits:a.AddrBits||4,bits,data:String(a.Data||'').replace(/,/g,' ')};}
+    else if(n==='RAMDualPort'){type='ram';p={addrBits:a.AddrBits||4,bits};}
+    else if(n==='RAMSinglePortSel'||n==='RAMDualAccess'||n==='RAMSinglePort'){warn(n+' is not supported (only RAMDualPort)');continue;}
+    else if(n==='Splitter'){type='splitter';p={inp:a['Input Splitting']||'1,1,1,1',outp:a['Output Splitting']||'4'};}
+    else if(n==='Tunnel'){type='tunnel';p={name:a.NetName||''};}
+    else if(n==='Text'){type='text';p={text:a.Description||'',size:.8};}
+    else if(/\.dig$/i.test(n)){const base=n.replace(/\.dig$/i,'');if(!ctx.sub(n))warn('Missing sub-circuit file: '+n+' (select it together with the main file)');type='sub:'+base;p={};}
+    else{warn('Unsupported element "'+n+'" skipped');continue;}
+    if(type==='in'||type==='out'){ }
+    const[ax,ay]=rot(r,anc[0],anc[1]);
+    comps.push({id:++nid,type,x:el.pos[0]/20-ax,y:el.pos[1]/20-ay,r,p:Object.assign({},(T[type]||{defaults:{}}).defaults,p)});
+  }
+  for(const w of P.wires){const x1=w[0]/20,y1=w[1]/20,x2=w[2]/20,y2=w[3]/20;
+    if(x1===x2&&y1===y2)continue;
+    wires.push({id:++nid,x1,y1,x2,y2});} // diagonal wires are kept (Digital uses them to draw crossings)
+  const circ={comps,wires,nid,fileOrder:true};
+  const sh=P.attrs.customShape;
+  if(P.attrs.shapeType==='CUSTOM'&&sh)circ.shape=sh;else circ.shapeW=P.attrs.Width||3;
+  return circ;}
+/* snap loose pins to loose wire ends on the same row/column (covers small pin-layout differences) */
+function healCircuit(circ){
+  const key=(x,y)=>x+','+y,cnt=new Map(),bump=k=>cnt.set(k,(cnt.get(k)||0)+1);
+  for(const w of circ.wires){bump(key(w.x1,w.y1));bump(key(w.x2,w.y2));}
+  const pinKeys=new Set(),loosePins=[];
+  for(const c of circ.comps){const L=layoutOf(c);if(!L)continue;for(const pn of L.pins){const[x,y]=pinWorld(c,pn);pinKeys.add(key(x,y));}}
+  const onWire=(x,y)=>circ.wires.some(w=>(w.x1===w.x2&&x===w.x1&&y>=Math.min(w.y1,w.y2)&&y<=Math.max(w.y1,w.y2))||(w.y1===w.y2&&y===w.y1&&x>=Math.min(w.x1,w.x2)&&x<=Math.max(w.x1,w.x2)));
+  for(const c of circ.comps){const L=layoutOf(c);if(!L)continue;for(const pn of L.pins){if(pn.pass)continue;const[x,y]=pinWorld(c,pn);if(!onWire(x,y))loosePins.push([x,y]);}}
+  const loose=[...cnt.entries()].filter(([k,v])=>{if(v!==1||pinKeys.has(k))return false;const[x,y]=k.split(',').map(Number);
+    return!circ.wires.some(w=>(w.x1===w.x2&&x===w.x1&&y>Math.min(w.y1,w.y2)&&y<Math.max(w.y1,w.y2))||(w.y1===w.y2&&y===w.y1&&x>Math.min(w.x1,w.x2)&&x<Math.max(w.x1,w.x2)));}).map(([k])=>k.split(',').map(Number));
+  const used=new Set();let healed=0;
+  for(const[px,py]of loosePins){let best=null,bd=1e9;
+    for(const l of loose){const k=key(l[0],l[1]);if(used.has(k))continue;if(l[0]!==px&&l[1]!==py)continue;const d=Math.abs(l[0]-px)+Math.abs(l[1]-py);if(d>0&&d<=3&&d<bd){bd=d;best=l;}}
+    if(best){used.add(key(best[0],best[1]));circ.wires.push({id:++circ.nid,x1:px,y1:py,x2:best[0],y2:best[1]});healed++;}}
+  return{loosePins:loosePins.length,healed,looseEnds:loose.length-used.size};}
+/* files: [{name,text}] -> {main, warnings, names} ; fills LIB */
+function importDigFiles(files,opts){
+  opts=opts||{};const warnings=[],parsed=new Map();
+  for(const f of files){try{parsed.set(f.name.toLowerCase(),{name:f.name,P:parseDig(f.text)});}catch(e){warnings.push(f.name+': '+e.message);}}
+  const done=new Map(),busy=new Set(),stats={loosePins:0,healed:0,looseEnds:0};
+  const base=n=>n.replace(/\.dig$/i,'');
+  const build=key=>{
+    if(done.has(key))return done.get(key);
+    const e=parsed.get(key);if(!e||busy.has(key))return null;busy.add(key);
+    const circ=convertDig(e.P,{warn:m=>warnings.push(e.name+': '+m),sub:n=>{const k=n.toLowerCase();if(!parsed.has(k))return false;const c=build(k);if(c)LIB[base(parsed.get(k).name)]=c;return !!c;}});
+    LIBREV++;const h=healCircuit(circ);for(const k in h)stats[k]+=h[k];
+    busy.delete(key);done.set(key,circ);return circ;};
+  for(const k of parsed.keys())build(k);
+  const used=new Set();for(const[k,e]of parsed)for(const el of e.P.els)if(/\.dig$/i.test(el.name))used.add(el.name.toLowerCase());
+  const tops=[...parsed.keys()].filter(k=>!used.has(k));const want=opts.main&&parsed.has(opts.main.toLowerCase())?opts.main.toLowerCase():null;const mainKey=want||(tops.length?tops[0]:[...parsed.keys()][0]);
+  for(const[k,c]of done)if(k!==mainKey||opts.alsoLib)LIB[base(parsed.get(k).name)]=c;
+  return{main:mainKey?done.get(mainKey):null,mainName:mainKey?parsed.get(mainKey).name:null,warnings,stats,count:parsed.size};}
+//>>DIGIMPORT
+
+//<<DIGEXPORT
+/* ---------------- Digital (.dig) exporter ---------------- */
+const DIGOUT={and:'And',nand:'NAnd',or:'Or',nor:'NOr',xor:'XOr',xnor:'XNOr',not:'Not',driver:'Driver',pullup:'PullUp',pulldown:'PullDown',
+  mux:'Multiplexer',demux:'Demultiplexer',decoder:'Decoder',add:'Add',sub:'Sub',mul:'Mul',cmp:'Comparator',dff:'D_FF',jkff:'JK_FF',tff:'T_FF',rsff:'RS_FF',
+  reg:'Register',counter:'Counter',rom:'ROM',ram:'RAMDualPort',splitter:'Splitter',seg7:'Seven-Seg',hex:'Seven-Seg-Hex',
+  in:'In',out:'Out',clock:'Clock',const:'Const',vdd:'VDD',gnd:'Ground',button:'Button',led:'LED',tunnel:'Tunnel',text:'Text'};
+const xesc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const digSafeName=n=>String(n).replace(/[\\/:*?"<>|]/g,'_');
+function digEntry(k,tag,val){return'<entry><string>'+xesc(k)+'</string><'+tag+'>'+xesc(val)+'</'+tag+'></entry>';}
+function digColor(hex){const m=/^#?([0-9a-f]{6})$/i.exec(hex||'');const v=m?parseInt(m[1],16):0xff0000;
+  return'<entry><string>Color</string><awt-color><red>'+((v>>16)&255)+'</red><green>'+((v>>8)&255)+'</green><blue>'+(v&255)+'</blue><alpha>255</alpha></awt-color></entry>';}
+function digElementXml(c,warn){
+  const p=c.p||{};let name=DIGOUT[c.type],anc=[0,0];const a=[];
+  const bits=()=>{if(p.bits>1)a.push(digEntry('Bits','int',p.bits));};
+  const lab=()=>{if(p.label)a.push(digEntry('Label','string',p.label));};
+  switch(c.type){
+    case'in':lab();bits();if(p.def)a.push('<entry><string>InDefault</string><inValue><value>'+(p.def>>>0)+'</value><highZ>false</highZ></inValue></entry>');anc=[2,0];break;
+    case'out':lab();bits();break;
+    case'clock':lab();if(p.freq!==undefined&&Math.round(p.freq)!==1){const f=Math.max(1,Math.round(p.freq));if(f!==p.freq)warn('Clock frequency '+p.freq+' Hz rounded to '+f+' Hz (Digital uses whole Hz)');a.push(digEntry('Frequency','int',f));}anc=[2,0];break;
+    case'const':if(p.value!==1)a.push(digEntry('Value','long',p.value>>>0));bits();anc=[2,0];break;
+    case'vdd':case'gnd':case'driver':case'pullup':case'pulldown':case'add':case'sub':case'mul':case'dff':case'reg':case'counter':bits();break;
+    case'button':lab();anc=[2,0];break;
+    case'led':lab();a.push(digColor(p.color));break;
+    case'and':case'nand':case'or':case'nor':case'xor':case'xnor':if(p.inputs!==undefined&&p.inputs!==2)a.push(digEntry('Inputs','int',p.inputs));bits();break;
+    case'not':bits();break;
+    case'mux':case'demux':if(p.selBits!==1)a.push(digEntry('Selector Bits','int',p.selBits));bits();break;
+    case'decoder':if(p.selBits!==1)a.push(digEntry('Selector Bits','int',p.selBits));break;
+    case'cmp':bits();if(p.signed)a.push(digEntry('signed','boolean','true'));break;
+    case'rom':a.push(digEntry('AddrBits','int',p.addrBits));bits();a.push('<entry><string>Data</string><data>'+xesc(parseData(p.data).map(v=>v.toString(16)).join(','))+'</data></entry>');break;
+    case'ram':a.push(digEntry('AddrBits','int',p.addrBits));bits();break;
+    case'splitter':a.push(digEntry('Input Splitting','string',p.inp));a.push(digEntry('Output Splitting','string',p.outp));break;
+    case'tunnel':a.push(digEntry('NetName','string',p.name));break;
+    case'text':a.push(digEntry('Description','string',p.text));break;
+    case'seg7':case'hex':case'jkff':case'tff':case'rsff':break;
+    default:
+      if(c.type.startsWith('sub:')){name=digSafeName(c.type.slice(4))+'.dig';break;}
+      warn('Element "'+c.type+'" cannot be exported');return'';}
+  const rotN=(4-(c.r&3))&3;if(rotN)a.push('<entry><string>rotation</string><rotation rotation="'+rotN+'"/></entry>');
+  const[ax,ay]=rot(c.r,anc[0],anc[1]);
+  return'    <visualElement>\n      <elementName>'+xesc(name)+'</elementName>\n      <elementAttributes>'+(a.length?'\n        '+a.join('\n        ')+'\n      ':'')+'</elementAttributes>\n      <pos x="'+Math.round((c.x+ax)*20)+'" y="'+Math.round((c.y+ay)*20)+'"/>\n    </visualElement>\n';}
+function digCircuitXml(circ,subName,warn){
+  let comps=circ.comps.slice();
+  if(subName){const f=customInterface(circ),order=[...f.ins,...f.outs].map(i=>i.id),by=new Map(comps.map(c=>[c.id,c]));
+    comps=[...f.ins.map(i=>by.get(i.id)),...f.outs.map(i=>by.get(i.id)),...comps.filter(c=>!order.includes(c.id))];}
+  let attrs='';
+  if(subName){
+    if(circ.shape){const sh=circ.shape,b=sh.box,P=(x,y)=>Math.round(x*20)+','+Math.round(y*20);
+      attrs+='\n    <entry><string>shapeType</string><shapeType>CUSTOM</shapeType></entry>\n    <entry><string>customShape</string><shape><pins>'+
+        Object.entries(sh.pins).map(([k,v])=>'<entry><string>'+xesc(k)+'</string><pin><pos x="'+Math.round(v[0]*20)+'" y="'+Math.round(v[1]*20)+'"/><showLabel>false</showLabel></pin></entry>').join('')+
+        '</pins><drawables><poly><poly path="M '+P(b[0],b[1])+' L '+P(b[2],b[1])+' L '+P(b[2],b[3])+' L '+P(b[0],b[3])+' Z" evenOdd="false"/><thickness>4</thickness><filled>false</filled><color><red>0</red><green>0</green><blue>0</blue><alpha>255</alpha></color></poly></drawables></shape></entry>';}
+    else{const L=SUBDEF.layout({type:'sub:'+subName,p:{},r:0});attrs+='\n    '+digEntry('Width','int',Math.max(1,Math.round(L.bx[2])));}}
+  const els=comps.map(c=>digElementXml(c,warn)).join('');
+  const wires=circ.wires.map(w=>'    <wire>\n      <p1 x="'+Math.round(w.x1*20)+'" y="'+Math.round(w.y1*20)+'"/>\n      <p2 x="'+Math.round(w.x2*20)+'" y="'+Math.round(w.y2*20)+'"/>\n    </wire>\n').join('');
+  return'<?xml version="1.0" encoding="utf-8"?>\n<circuit>\n  <version>1</version>\n  <attributes>'+attrs+'\n  </attributes>\n  <visualElements>\n'+els+'  </visualElements>\n  <wires>\n'+wires+'  </wires>\n</circuit>\n';}
+/* returns {files:[{name,text}], warnings} ; the first file is the main circuit */
+function exportDig(circ,mainName){
+  const warnings=[],seen=new Map(),queue=[];
+  const warn=m=>{if(!warnings.includes(m))warnings.push(m);};
+  const used=c=>{for(const e of c.comps)if(e.type.startsWith('sub:')){const n=e.type.slice(4);if(!seen.has(n)){if(LIB[n]){seen.set(n,true);queue.push(n);}else warn('Missing component "'+n+'" — its element was exported but its file could not be written');}}};
+  used(circ);const files=[];
+  let main=digSafeName(mainName||'circuit');while(seen.has(main)||[...seen.keys()].some(k=>digSafeName(k).toLowerCase()===main.toLowerCase()))main+='_main';
+  files.push({name:main+'.dig',text:digCircuitXml(circ,null,warn)});
+  while(queue.length){const n=queue.shift();const c=LIB[n];used(c);files.push({name:digSafeName(n)+'.dig',text:digCircuitXml(c,n,warn)});}
+  return{files,warnings};}
+/* minimal ZIP writer (stored, no compression) */
+function makeZip(files){
+  const enc=new TextEncoder(),tbl=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;tbl[n]=c>>>0;}
+  const crc=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=tbl[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0;};
+  const parts=[],cen=[];let off=0;const u16=v=>[v&255,(v>>8)&255],u32=v=>[v&255,(v>>8)&255,(v>>16)&255,(v>>>24)&255];
+  for(const f of files){const nm=enc.encode(f.name),data=enc.encode(f.text),cr=crc(data);
+    const lh=new Uint8Array([0x50,0x4b,3,4,...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(cr),...u32(data.length),...u32(data.length),...u16(nm.length),...u16(0)]);
+    parts.push(lh,nm,data);
+    cen.push(new Uint8Array([0x50,0x4b,1,2,...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(cr),...u32(data.length),...u32(data.length),...u16(nm.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nm);
+    off+=lh.length+nm.length+data.length;}
+  const cs=cen.reduce((s,b)=>s+b.length,0);
+  const end=new Uint8Array([0x50,0x4b,5,6,...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(cs),...u32(off),...u16(0)]);
+  return new Blob([...parts,...cen,end],{type:'application/zip'});}
+//>>DIGEXPORT
+
+/* ---------------- examples ---------------- */
+function B(){const d={comps:[],wires:[],nid:0};
+  d.add=(type,x,y,p,r)=>{const c={id:++d.nid,type,x,y,r:r||0,p:Object.assign({},T[type].defaults,p||{})};d.comps.push(c);return c;};
+  d.w=(...pts)=>{for(let i=0;i<pts.length-2;i+=2)d.wires.push({id:++d.nid,x1:pts[i],y1:pts[i+1],x2:pts[i+2],y2:pts[i+3]});};
+  d.out=()=>({comps:d.comps,wires:d.wires,nid:d.nid});return d;}
+const EXAMPLES={
+ 'Half adder':()=>{const b=B();b.add('in',2,2,{label:'A'});b.add('in',2,7,{label:'B'});b.add('xor',12,2);b.add('and',12,8);
+  b.add('out',20,3,{label:'S'});b.add('out',20,9,{label:'C'});
+  b.w(4,2,12,2);b.w(6,2,6,8,12,8);b.w(4,7,8,7,8,4,12,4);b.w(8,7,8,10,12,10);b.w(15,3,20,3);b.w(15,9,20,9);
+  b.add('text',2,-1,{text:'Half adder: S = A xor B, C = A and B'});return b.out();},
+ 'SR latch (NOR)':()=>{const b=B();b.add('in',2,2,{label:'R'});b.add('in',2,10,{label:'S'});b.add('nor',12,2);b.add('nor',12,8);
+  b.add('out',22,3,{label:'Q'});b.add('out',22,9,{label:'nQ'});
+  b.w(4,2,12,2);b.w(4,10,12,10);b.w(15,3,22,3);b.w(15,9,22,9);
+  b.w(17,3,17,6,10,6,10,8,12,8);b.w(19,9,19,0,8,0,8,4,12,4);
+  b.add('text',2,-3,{text:'Cross-coupled NOR latch: toggle S or R'});return b.out();},
+ '4-bit counter':()=>{const b=B();b.add('const',4,0,{value:1,bits:1});b.add('clock',4,3,{label:'CLK',freq:2});b.add('const',4,6,{value:0,bits:1});
+  b.add('counter',10,2,{bits:4});b.add('out',18,2,{label:'Q',bits:4});b.add('hex',18,5);
+  b.w(6,0,8,0,8,2,10,2);b.w(6,3,10,3);b.w(6,6,8,6,8,4,10,4);b.w(13,2,18,2);b.w(15,2,15,5,18,5);
+  b.add('text',4,-3,{text:'Press "Run clocks" to count'});return b.out();}
+};
+
+/* ---------------- editing operations ---------------- */
+const nextId=()=>++doc.nid;
+function autoLabel(type){const used=new Set(doc.comps.filter(c=>c.type===type).map(c=>c.p.label));
+  const pool=type==='in'?'ABCDEFGHIJKLMNOPQRSTUVWX':'YZQRSTUVWXABCDEFGHIJKLMNOP';for(const ch of pool)if(!used.has(ch))return ch;return type==='in'?'In':'Out';}
+function newComp(type,x,y,r){const d=getDef(type);const c={id:0,type,x,y,r:r||0,p:JSON.parse(JSON.stringify(d.defaults||{}))};
+  if(type==='in'||type==='out')c.p.label=autoLabel(type);return c;}
+function placeAt(x,y){pushUndo();const c=newComp(placing.type,x,y,placing.r);c.id=nextId();doc.comps.push(c);selC=new Set([c]);selW.clear();updateInspector();}
+function addWire(x1,y1,x2,y2){if(x1===x2&&y1===y2)return;
+  if(doc.wires.some(w=>(w.x1===x1&&w.y1===y1&&w.x2===x2&&w.y2===y2)||(w.x1===x2&&w.y1===y2&&w.x2===x1&&w.y2===y1)))return;
+  doc.wires.push({id:nextId(),x1,y1,x2,y2});}
+function commitWire(x1,y1,x2,y2,hf){if(x1===x2&&y1===y2)return;pushUndo();
+  if(x1===x2||y1===y2)addWire(x1,y1,x2,y2);else if(hf){addWire(x1,y1,x2,y1);addWire(x2,y1,x2,y2);}else{addWire(x1,y1,x1,y2);addWire(x1,y2,x2,y2);}touch();}
+function deleteSel(){if(!selC.size&&!selW.size)return;pushUndo();doc.comps=doc.comps.filter(c=>!selC.has(c));doc.wires=doc.wires.filter(w=>!selW.has(w));selC.clear();selW.clear();touch();updateInspector();}
+function rotateSel(){if(placing){placing.r=(placing.r+1)&3;dirty=true;return;}if(!selC.size)return;pushUndo();for(const c of selC)c.r=(c.r+1)&3;touch();}
+function selectAll(){selC=new Set(doc.comps);selW=new Set(doc.wires);updateInspector();dirty=true;}
+function copySel(){if(!selC.size&&!selW.size)return;clipboard={comps:[...selC].map(c=>JSON.parse(JSON.stringify(c))),wires:[...selW].map(w=>JSON.parse(JSON.stringify(w)))};setMsg('Copied');}
+function pasteClip(){if(!clipboard||mode!=='edit')return;pushUndo();
+  let mx=1e9,my=1e9;for(const c of clipboard.comps){mx=Math.min(mx,c.x);my=Math.min(my,c.y);}for(const w of clipboard.wires){mx=Math.min(mx,w.x1,w.x2);my=Math.min(my,w.y1,w.y2);}
+  const dx=mouse.sx-mx,dy=mouse.sy-my;selC=new Set();selW=new Set();
+  for(const c of clipboard.comps){const n=JSON.parse(JSON.stringify(c));n.id=nextId();n.x+=dx;n.y+=dy;doc.comps.push(n);selC.add(n);}
+  for(const w of clipboard.wires){const n=JSON.parse(JSON.stringify(w));n.id=nextId();n.x1+=dx;n.x2+=dx;n.y1+=dy;n.y2+=dy;doc.wires.push(n);selW.add(n);}
+  touch();updateInspector();}
+function cancelAll(){placing=null;wiring=null;if(drag&&drag.k==='move'&&drag.started){}document.querySelectorAll('.item.sel').forEach(e=>e.classList.remove('sel'));dirty=true;}
+
+/* hit tests */
+function hitComp(wx,wy){for(let i=doc.comps.length-1;i>=0;i--){const c=doc.comps[i],L=layoutOf(c);if(!L)continue;const[lx,ly]=toLocal(c,wx,wy),b=L.bx;
+  if(lx>=b[0]-.1&&lx<=b[2]+.1&&ly>=b[1]-.1&&ly<=b[3]+.1)return c;}return null;}
+function distSeg(px,py,w){const dx=w.x2-w.x1,dy=w.y2-w.y1,l=dx*dx+dy*dy;let t=l?((px-w.x1)*dx+(py-w.y1)*dy)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(px-(w.x1+t*dx),py-(w.y1+t*dy));}
+function hitWire(wx,wy){for(let i=doc.wires.length-1;i>=0;i--)if(distSeg(wx,wy,doc.wires[i])<.3)return doc.wires[i];return null;}
+function hitPin(wx,wy){const sx=Math.round(wx),sy=Math.round(wy);if(Math.hypot(wx-sx,wy-sy)>.45)return null;
+  for(const c of doc.comps){const L=layoutOf(c);if(!L)continue;for(const pn of L.pins){const[x,y]=pinWorld(c,pn);if(x===sx&&y===sy)return[sx,sy];}}
+  for(const w of doc.wires){if((w.x1===sx&&w.y1===sy)||(w.x2===sx&&w.y2===sy))return[sx,sy];}return null;}
+function isConnPoint(x,y){if(hitPin(x,y))return true;return doc.wires.some(w=>distSeg(x,y,w)<.01);}
+
+/* ---------------- moving selections (with attached wires) ---------------- */
+function beginMove(sx,sy){
+  const comps=[...selC],wires=[...selW],pts=new Set();
+  for(const c of comps){const L=layoutOf(c);for(const pn of L.pins){const[x,y]=pinWorld(c,pn);pts.add(x+','+y);}}
+  for(const w of wires){pts.add(w.x1+','+w.y1);pts.add(w.x2+','+w.y2);}
+  const att=new Map();
+  for(const w of doc.wires){if(selW.has(w))continue;const a=pts.has(w.x1+','+w.y1),b=pts.has(w.x2+','+w.y2);if(a||b)att.set(w,{o:{x1:w.x1,y1:w.y1,x2:w.x2,y2:w.y2},a,b});}
+  drag={k:'move',x0:sx,y0:sy,started:false,c:comps.map(c=>({c,x:c.x,y:c.y})),w:wires.map(w=>({w,x1:w.x1,y1:w.y1,x2:w.x2,y2:w.y2})),att,extra:[]};}
+function updateMove(dx,dy){
+  for(const o of drag.c){o.c.x=o.x+dx;o.c.y=o.y+dy;}
+  for(const o of drag.w){o.w.x1=o.x1+dx;o.w.y1=o.y1+dy;o.w.x2=o.x2+dx;o.w.y2=o.y2+dy;}
+  if(drag.extra.length){doc.wires=doc.wires.filter(w=>!drag.extra.includes(w));drag.extra=[];}
+  for(const[w,i]of drag.att){const o=i.o;w.x1=o.x1+(i.a?dx:0);w.y1=o.y1+(i.a?dy:0);w.x2=o.x2+(i.b?dx:0);w.y2=o.y2+(i.b?dy:0);
+    if(i.a&&i.b)continue;
+    if(w.x1!==w.x2&&w.y1!==w.y2){const wasH=o.y1===o.y2;const F=i.a?{x:o.x2,y:o.y2}:{x:o.x1,y:o.y1},M=i.a?{x:w.x1,y:w.y1}:{x:w.x2,y:w.y2};
+      const corner=wasH?{x:M.x,y:F.y}:{x:F.x,y:M.y};
+      w.x1=F.x;w.y1=F.y;w.x2=corner.x;w.y2=corner.y;
+      const e={id:nextId(),x1:corner.x,y1:corner.y,x2:M.x,y2:M.y};doc.wires.push(e);drag.extra.push(e);}}
+  rev++;dirty=true;}
+function finishMove(){doc.wires=doc.wires.filter(w=>w.x1!==w.x2||w.y1!==w.y2);touch();}
+
+/* ---------------- canvas / drawing ---------------- */
+const cv=$('#cv'),ctx=cv.getContext('2d'),gv=$('#gv'),gctx=gv.getContext('2d');
+let DPR=window.devicePixelRatio||1;
+function resize(){DPR=window.devicePixelRatio||1;for(const[k,w]of[[cv,$('#cwrap')],[gv,$('#gwrap')]]){const r=w.getBoundingClientRect();k.width=Math.max(1,r.width*DPR);k.height=Math.max(1,r.height*DPR);}dirty=true;}
+new ResizeObserver(resize).observe($('#cwrap'));new ResizeObserver(resize).observe($('#gwrap'));
+const W2S=(x,y)=>[OX+x*ZM,OY+y*ZM];
+
+function wireColor(w){
+  if(!sim)return'#15803d';const n=sim.conn.wireNet(w);
+  if(sim.nshort[n]||sim.nmis[n])return'#e11d48';const b=sim.nbits[n],m=mask(b),z=sim.nz[n];
+  if(!b||z===m)return'#9ca3af';if(z)return'#a78bfa';if(b===1)return sim.nv[n]?'#22c55e':'#14532d';return'#2563eb';}
+function drawComp(c,alpha){
+  const d=getDef(c.type),L=layoutOf(c);if(!d||!L)return;const rc=sim?sim.rcMap.get(c)||null:null;
+  ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.r*PI/2);CR=c.r*PI/2;if(alpha)ctx.globalAlpha=alpha;
+  ctx.strokeStyle=FG;ctx.fillStyle='#fff';ctx.lineWidth=2/ZM;ctx.lineJoin='round';ctx.lineCap='round';
+  d.draw(ctx,c,L,rc);
+  if(selC.has(c)&&mode==='edit'){ctx.fillStyle='rgba(37,99,235,.12)';ctx.strokeStyle='#2563eb';ctx.lineWidth=1.5/ZM;ctx.setLineDash([4/ZM,3/ZM]);const b=L.bx;ctx.fillRect(b[0]-.1,b[1]-.1,b[2]-b[0]+.2,b[3]-b[1]+.2);ctx.strokeRect(b[0]-.1,b[1]-.1,b[2]-b[0]+.2,b[3]-b[1]+.2);}
+  ctx.restore();
+  ctx.save();for(const pn of L.pins){if(pn.pass)continue;const[x,y]=pinWorld(c,pn);ctx.beginPath();ctx.arc(x,y,.1,0,2*PI);
+    let col='#4b5563';if(rc&&sim){const net=sim.conn.netAt(x,y);if(net>=0){const b=sim.nbits[net];col=sim.nz[net]===mask(b)?'#9ca3af':(b===1?(sim.nv[net]?'#22c55e':'#14532d'):'#2563eb');}}
+    ctx.fillStyle=col;ctx.fill();}ctx.restore();}
+function draw(){
+  const w=cv.width/DPR,h=cv.height/DPR;ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);
+  ctx.setTransform(DPR*ZM,0,0,DPR*ZM,DPR*OX,DPR*OY);
+  const x0=Math.floor(-OX/ZM)-1,x1=Math.ceil((w-OX)/ZM)+1,y0=Math.floor(-OY/ZM)-1,y1=Math.ceil((h-OY)/ZM)+1;
+  if(ZM>=9){ctx.fillStyle='#d1d5db';const s=1.4/ZM;for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)ctx.fillRect(x-s/2,y-s/2,s,s);}
+  ctx.lineCap='round';ctx.lineJoin='round';
+  for(const wr of doc.wires){const sel=selW.has(wr)&&mode==='edit';
+    if(sel){ctx.strokeStyle='rgba(37,99,235,.35)';ctx.lineWidth=7/ZM;ctx.beginPath();ctx.moveTo(wr.x1,wr.y1);ctx.lineTo(wr.x2,wr.y2);ctx.stroke();}
+    ctx.strokeStyle=wireColor(wr);let lw=2;if(sim){const n=sim.conn.wireNet(wr);if(sim.nbits[n]>1)lw=3;}ctx.lineWidth=lw/ZM;
+    ctx.beginPath();ctx.moveTo(wr.x1,wr.y1);ctx.lineTo(wr.x2,wr.y2);ctx.stroke();}
+  const cn=sim?sim.conn:getConn();
+  for(const[x,y]of cn.dots){let col='#15803d';if(sim){const n=cn.netAt(x,y);col=sim.nz[n]===mask(sim.nbits[n])?'#9ca3af':sim.nbits[n]>1?'#2563eb':sim.nv[n]?'#22c55e':'#14532d';}
+    ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,.17,0,2*PI);ctx.fill();}
+  for(const c of doc.comps)drawComp(c);
+  if(placing&&mode==='edit'){const g=newComp(placing.type,mouse.sx,mouse.sy,placing.r);drawComp(g,.55);}
+  if(wiring){const dx=wiring.cx-wiring.x,dy=wiring.cy-wiring.y;ctx.strokeStyle='#2563eb';ctx.lineWidth=2/ZM;ctx.setLineDash([5/ZM,4/ZM]);ctx.beginPath();ctx.moveTo(wiring.x,wiring.y);
+    if(dx&&dy){if(wiring.hf)ctx.lineTo(wiring.cx,wiring.y);else ctx.lineTo(wiring.x,wiring.cy);}ctx.lineTo(wiring.cx,wiring.cy);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#2563eb';ctx.beginPath();ctx.arc(wiring.x,wiring.y,.18,0,2*PI);ctx.fill();}
+  if(mode==='edit'&&tool==='wire'&&!wiring&&!placing){ctx.strokeStyle='rgba(37,99,235,.6)';ctx.lineWidth=1.5/ZM;ctx.beginPath();ctx.arc(mouse.sx,mouse.sy,.3,0,2*PI);ctx.stroke();}
+  if(drag&&drag.k==='box'){ctx.fillStyle='rgba(37,99,235,.08)';ctx.strokeStyle='#2563eb';ctx.lineWidth=1/ZM;const a=drag.x0,b=drag.y0,c=mouse.wx,d=mouse.wy;ctx.fillRect(a,b,c-a,d-b);ctx.strokeRect(a,b,c-a,d-b);}
+  if(showGraph&&mode==='sim')drawGraph();
+  updateStatus();}
+
+function drawGraph(){
+  const w=gv.width/DPR,h=gv.height/DPR;gctx.setTransform(DPR,0,0,DPR,0,0);gctx.fillStyle='#fff';gctx.fillRect(0,0,w,h);
+  if(!sim){return;}const sig=sim.signals;const rowH=Math.max(22,Math.min(34,(h-8)/Math.max(1,sig.length)));const lab=96,step=26;
+  gctx.font='12px system-ui,sans-serif';gctx.textBaseline='middle';
+  const n=samples.length,vis=Math.max(1,Math.floor((w-lab-10)/step)),start=Math.max(0,n-vis);
+  sig.forEach((rc,i)=>{const y0=6+i*rowH,yh=y0+4,yl=y0+rowH-6;
+    gctx.fillStyle='#374151';gctx.textAlign='right';gctx.fillText(rc.c.p.label||rc.c.type,lab-8,(yh+yl)/2);
+    gctx.strokeStyle='#e5e7eb';gctx.beginPath();gctx.moveTo(lab,y0+rowH-1);gctx.lineTo(w,y0+rowH-1);gctx.stroke();
+    const bits=rc.c.type==='out'?rc.c.p.bits:rc.c.type==='clock'?1:rc.c.p.bits;
+    gctx.lineWidth=1.8;gctx.strokeStyle='#16a34a';gctx.beginPath();
+    for(let s=start;s<n;s++){const v=samples[s][i],x=lab+(s-start)*step;
+      if(bits===1){const y=v.z?(yh+yl)/2:(v.v&1?yh:yl);if(s===start)gctx.moveTo(x,y);else gctx.lineTo(x,y);gctx.lineTo(x+step,y);}}
+    if(bits===1)gctx.stroke();
+    else{gctx.strokeStyle='#2563eb';gctx.fillStyle='#1d4ed8';gctx.textAlign='center';
+      for(let s=start;s<n;s++){const v=samples[s][i],x=lab+(s-start)*step;gctx.strokeRect(x+1,yh,step-2,yl-yh);
+        const t=fmtV(v.v,v.z,bits,rc.c.p.fmt);if(t.length*7<step-2)gctx.fillText(t,x+step/2,(yh+yl)/2);}}});
+  gctx.textAlign='left';gctx.fillStyle='#9ca3af';gctx.fillText('timing diagram — one step per input change / clock edge',lab,h-8);}
+function rec(){if(!sim)return;samples.push(sim.signals.map(rc=>rc.c.type==='out'?{v:rc.I[0],z:rc.Zs[0]}:{v:rc.st.v,z:0}));if(samples.length>600)samples.shift();dirty=true;}
+
+/* ---------------- view ---------------- */
+function fit(){let a=1e9,b=1e9,c2=-1e9,d=-1e9;
+  for(const c of doc.comps){const bb=compBBox(c);a=Math.min(a,bb[0]);b=Math.min(b,bb[1]);c2=Math.max(c2,bb[2]);d=Math.max(d,bb[3]);}
+  for(const w of doc.wires){a=Math.min(a,w.x1,w.x2);b=Math.min(b,w.y1,w.y2);c2=Math.max(c2,w.x1,w.x2);d=Math.max(d,w.y1,w.y2);}
+  const r=$('#cwrap').getBoundingClientRect();if(a>1e8){ZM=22;OX=260;OY=140;dirty=true;return;}
+  ZM=Math.max(8,Math.min(40,Math.min((r.width-80)/(c2-a+1),(r.height-80)/(d-b+1))));OX=(r.width-(c2+a)*ZM)/2;OY=(r.height-(d+b)*ZM)/2;dirty=true;}
+
+/* ---------------- pointer events ---------------- */
+function ev2w(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left-OX)/ZM,(e.clientY-r.top-OY)/ZM];}
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{
+  cv.setPointerCapture(e.pointerId);const[wx,wy]=ev2w(e),sx=Math.round(wx),sy=Math.round(wy);mouse={wx,wy,sx,sy};
+  if(e.button===1||e.button===2||spaceDown){if(e.button===2&&(placing||wiring)){cancelAll();return;}drag={k:'pan',x:e.clientX,y:e.clientY,ox:OX,oy:OY};return;}
+  if(e.button!==0)return;
+  if(mode==='sim'){const c=hitComp(wx,wy);if(c){const rc=sim.rcMap.get(c);if(rc){if(rc.d.down){held=rc;rc.d.down(rc,sim);}else if(rc.d.click)rc.d.click(rc,sim,e);}}return;}
+  if(placing){placeAt(sx,sy);return;}
+  if(wiring&&!wiring.drag){const hf=wiring.hf;if(sx===wiring.x&&sy===wiring.y){wiring=null;dirty=true;return;}
+    commitWire(wiring.x,wiring.y,sx,sy,hf);if(isConnPoint(sx,sy))wiring=null;else wiring={x:sx,y:sy,cx:sx,cy:sy,drag:false,hf:true};dirty=true;return;}
+  const hp=hitPin(wx,wy);
+  if(tool==='wire'||hp){const[px,py]=hp||[sx,sy];wiring={x:px,y:py,cx:px,cy:py,drag:true,hf:true};dirty=true;return;}
+  const c=hitComp(wx,wy);
+  if(c){if(e.shiftKey){if(selC.has(c))selC.delete(c);else selC.add(c);}else if(!selC.has(c)){selC=new Set([c]);selW.clear();}
+    updateInspector();if(selC.has(c))beginMove(sx,sy);dirty=true;return;}
+  const w=hitWire(wx,wy);
+  if(w){if(e.shiftKey){if(selW.has(w))selW.delete(w);else selW.add(w);}else if(!selW.has(w)){selW=new Set([w]);selC.clear();}
+    updateInspector();if(selW.has(w))beginMove(sx,sy);dirty=true;return;}
+  if(!e.shiftKey){selC.clear();selW.clear();updateInspector();}
+  drag={k:'box',x0:wx,y0:wy};dirty=true;});
+cv.addEventListener('pointermove',e=>{
+  const[wx,wy]=ev2w(e),sx=Math.round(wx),sy=Math.round(wy);mouse={wx,wy,sx,sy};
+  if(drag){
+    if(drag.k==='pan'){OX=drag.ox+(e.clientX-drag.x);OY=drag.oy+(e.clientY-drag.y);}
+    else if(drag.k==='move'){const dx=sx-drag.x0,dy=sy-drag.y0;if((dx||dy)||drag.started){if(!drag.started){pushUndo();drag.started=true;}updateMove(dx,dy);}}}
+  if(wiring){wiring.cx=sx;wiring.cy=sy;const dx=Math.abs(sx-wiring.x),dy=Math.abs(sy-wiring.y);if(dx||dy)wiring.hf=dx>=dy;}
+  dirty=true;});
+cv.addEventListener('pointerup',e=>{
+  if(held&&sim){const h=held;held=null;h.d.up(h,sim);}
+  if(wiring&&wiring.drag){if(wiring.cx!==wiring.x||wiring.cy!==wiring.y){commitWire(wiring.x,wiring.y,wiring.cx,wiring.cy,wiring.hf);wiring=null;}else wiring.drag=false;}
+  if(drag){
+    if(drag.k==='move'&&drag.started)finishMove();
+    if(drag.k==='box'){const x0=Math.min(drag.x0,mouse.wx),x1=Math.max(drag.x0,mouse.wx),y0=Math.min(drag.y0,mouse.wy),y1=Math.max(drag.y0,mouse.wy);
+      if(x1-x0>.2||y1-y0>.2){for(const c of doc.comps){const b=compBBox(c);if(b[2]>=x0&&b[0]<=x1&&b[3]>=y0&&b[1]<=y1)selC.add(c);}
+        for(const w of doc.wires){if(Math.min(w.x1,w.x2)>=x0&&Math.max(w.x1,w.x2)<=x1&&Math.min(w.y1,w.y2)>=y0&&Math.max(w.y1,w.y2)<=y1)selW.add(w);}}
+      updateInspector();}
+    drag=null;}
+  dirty=true;});
+cv.addEventListener('dblclick',e=>{if(mode!=='edit')return;const[wx,wy]=ev2w(e);const c=hitComp(wx,wy);if(c&&getDef(c.type).sub){editComponent(c.type.slice(4));}else if(c){const i=$('#insp input,#insp textarea');if(i)i.focus();}});
+cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+  const wx=(mx-OX)/ZM,wy=(my-OY)/ZM;ZM=Math.max(6,Math.min(80,ZM*(e.deltaY<0?1.12:1/1.12)));OX=mx-wx*ZM;OY=my-wy*ZM;dirty=true;},{passive:false});
+window.addEventListener('keydown',e=>{
+  if($('#modal').style.display==='flex'){if(e.key==='Escape')closeModal();return;}
+  const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT')return;
+  const k=e.key.toLowerCase(),ctl=e.ctrlKey||e.metaKey;
+  if(e.key===' '){spaceDown=true;e.preventDefault();return;}
+  if(ctl&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();}
+  else if(ctl&&k==='y'){e.preventDefault();redo();}
+  else if(ctl&&k==='c'){copySel();}
+  else if(ctl&&k==='x'){copySel();deleteSel();}
+  else if(ctl&&k==='v'){pasteClip();}
+  else if(ctl&&k==='a'){e.preventDefault();if(mode==='edit')selectAll();}
+  else if(ctl&&k==='s'){e.preventDefault();saveFile();}
+  else if(ctl&&k==='o'){e.preventDefault();$('#fileIn').click();}
+  else if(e.key==='Escape'){cancelAll();selC.clear();selW.clear();updateInspector();tool='select';syncButtons();}
+  else if(e.key==='Delete'||e.key==='Backspace'){if(mode==='edit')deleteSel();}
+  else if(k==='r'&&!ctl){if(mode==='edit')rotateSel();}
+  else if(k==='w'&&!ctl){if(mode==='edit'){tool=tool==='wire'?'select':'wire';cancelAll();syncButtons();}}
+  else if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key==='ArrowUp'||e.key==='ArrowDown'){if(mode==='edit'&&(selC.size||selW.size)){e.preventDefault();
+    const dx=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0,dy=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;pushUndo();
+    for(const c of selC){c.x+=dx;c.y+=dy;}for(const w of selW){w.x1+=dx;w.x2+=dx;w.y1+=dy;w.y2+=dy;}touch();}}
+  dirty=true;});
+window.addEventListener('keyup',e=>{if(e.key===' ')spaceDown=false;});
+
+/* ---------------- simulation control ---------------- */
+function startSim(){if(!doc.comps.length){setMsg('Nothing to simulate — add some components first.');return;}
+  cancelAll();selC.clear();selW.clear();sim=new Sim(doc);mode='sim';samples=[];rec();document.body.classList.add('sim');updateInspector();syncButtons();dirty=true;}
+function stopSim(){sim=null;mode='edit';running=false;samples=[];document.body.classList.remove('sim');updateInspector();syncButtons();dirty=true;}
+function stepClock(){if(!sim)return;for(const rc of sim.clocks){rc.st.v^=1;}sim.settle();rec();for(const rc of sim.clocks){rc.st.v^=1;}sim.settle();rec();dirty=true;}
+let lastT=0;
+function loop(t){const dt=Math.min(.1,(t-lastT)/1000);lastT=t;
+  if(sim&&running&&sim.clocks.length){let ch=false;for(const rc of sim.clocks){const half=.5/Math.min(Math.max(+rc.c.p.freq||1,.05),60);rc.st.acc+=dt;if(rc.st.acc>=half){rc.st.acc%=half;rc.st.v^=1;ch=true;}}
+    if(ch){sim.settle();rec();}}
+  if(dirty){dirty=false;draw();}requestAnimationFrame(loop);}
+
+/* ---------------- UI plumbing ---------------- */
+let holdUntil=0,inStatus=false;
+function setMsg(m,cls){const e=$('#msg');e.textContent=m;e.className=cls||'';if(!inStatus)holdUntil=Date.now()+7000;}
+function updateStatus(){
+  inStatus=true;try{updateStatus0();}finally{inStatus=false;}}
+function updateStatus0(){
+  if(mode==='sim'&&sim){const p=sim.problems();if(p.length)setMsg('⚠ '+p[0],'err');else setMsg(running?'Simulation running — click inputs to toggle them':'Simulation — click inputs/clocks to toggle, Run clocks to animate','ok');}
+  else if(placing)setMsg('Placing '+(getDef(placing.type).name||placing.type)+' — click to place, R to rotate, Esc/right-click to stop');
+  else if(wiring)setMsg('Wiring — click to finish the wire (click empty grid to continue, Esc to cancel)');
+  else if(tool==='wire')setMsg('Wire tool: drag or click-click anywhere on the grid');
+  else if(Date.now()>holdUntil)setMsg(editingName?'Editing component "'+editingName+'"':'Drag from a pin to draw a wire. Pick components on the left.');
+  $('#pos').textContent=(mode==='sim'?'SIM  ':'')+'x:'+mouse.sx+' y:'+mouse.sy+'   zoom '+Math.round(ZM/22*100)+'%';}
+function syncButtons(){
+  const sm=mode==='sim';$('#bStart').textContent=sm?'■ Stop':'▶ Start';$('#bStart').className='btn '+(sm?'stop':'go');
+  $('#bRun').disabled=!sm;$('#bStep').disabled=!sm;$('#bRun').classList.toggle('on',running);$('#bGraph').classList.toggle('on',showGraph);
+  for(const id of['bUndo','bRedo','bRot','bDel','bSel','bWire','bNew','bTable','bComp','exSel'])$('#'+id).disabled=sm&&id!=='bTable';
+  $('#bUndo').disabled=sm||!hist.length;$('#bRedo').disabled=sm||!fut.length;
+  $('#bSel').classList.toggle('on',tool==='select'&&!sm);$('#bWire').classList.toggle('on',tool==='wire'&&!sm);$('#bIEC').classList.toggle('on',IEC);
+  $('#gwrap').style.display=showGraph&&sm?'block':'none';}
+function buildPalette(){
+  const q=$('#pSearch').value.trim().toLowerCase(),L=$('#pList');L.innerHTML='';
+  const cats=CATS.slice();
+  for(const cat of cats){const items=Object.values(T).filter(d=>d.cat===cat&&(!q||d.name.toLowerCase().includes(q)||d.type.includes(q)));if(!items.length)continue;
+    const h=document.createElement('div');h.className='cat';h.textContent=cat;L.appendChild(h);const box=document.createElement('div');box.className='items';
+    h.onclick=()=>box.style.display=box.style.display==='none'?'flex':'none';
+    for(const d of items){const b=document.createElement('div');b.className='item';b.textContent=d.name;b.title=d.name;b.onclick=()=>startPlacing(d.type,b);box.appendChild(b);}
+    L.appendChild(box);}
+  const names=Object.keys(LIB).filter(n=>!q||n.toLowerCase().includes(q));
+  const h=document.createElement('div');h.className='cat';h.textContent='Custom';L.appendChild(h);const box=document.createElement('div');box.className='items';
+  if(!names.length){const e=document.createElement('div');e.style.cssText='color:#9ca3af;font-size:12px;padding:2px';e.textContent='“Save as component” to add one';box.appendChild(e);}
+  for(const n of names){const b=document.createElement('div');b.className='item';b.textContent=n;b.title='Click to place. ✎ edits, × deletes.';b.onclick=()=>startPlacing('sub:'+n,b);
+    const ed=document.createElement('span');ed.className='x';ed.textContent='✎';ed.onclick=ev=>{ev.stopPropagation();editComponent(n);};
+    const x=document.createElement('span');x.className='x';x.textContent='×';x.onclick=ev=>{ev.stopPropagation();if(confirm('Delete component "'+n+'"?')){delete LIB[n];LIBREV++;touch();buildPalette();}};
+    b.appendChild(ed);b.appendChild(x);box.appendChild(b);}
+  L.appendChild(box);}
+function startPlacing(type,el){if(mode!=='edit')return;if(type.startsWith('sub:')&&type.slice(4)===editingName){setMsg('A component cannot contain itself.');return;}
+  cancelAll();tool='select';placing={type,r:0};if(el)el.classList.add('sel');selC.clear();selW.clear();updateInspector();syncButtons();dirty=true;}
+
+/* inspector */
+function updateInspector(){
+  const el=$('#insp');el.innerHTML='';
+  if(mode==='sim'||selC.size!==1||selW.size){
+    const n=selC.size+selW.size;
+    el.innerHTML='<h3>'+(n>1?n+' items selected':'Properties')+'</h3><div class="hint">'+(mode==='sim'?'Simulation mode: click <b>Input</b>, <b>Clock</b> or <b>Button</b> components to change them. Press <b>■ Stop</b> to edit.':
+      'Select a component to edit its properties.<br><br><kbd>R</kbd> rotate · <kbd>W</kbd> wire tool · <kbd>Del</kbd> delete<br><kbd>Ctrl</kbd>+<kbd>C/V/X</kbd> copy/paste/cut<br><kbd>Ctrl</kbd>+<kbd>Z/Y</kbd> undo/redo<br>Wheel = zoom · middle/right-drag or <kbd>Space</kbd>+drag = pan<br>Arrow keys nudge selection')+'</div>';return;}
+  const c=[...selC][0],d=getDef(c.type);
+  const h=document.createElement('h3');h.textContent=d.sub?c.type.slice(4):d.name;el.appendChild(h);
+  for(const f of d.props||[]){const row=document.createElement('div');row.className='row';const lb=document.createElement('label');lb.textContent=f.l;row.appendChild(lb);let inp;
+    if(f.t==='select'){inp=document.createElement('select');for(const[v,t]of f.opts){const o=document.createElement('option');o.value=v;o.textContent=t;inp.appendChild(o);}inp.value=c.p[f.k];inp.onchange=()=>setProp(c,f.k,inp.value);}
+    else if(f.t==='bool'){inp=document.createElement('input');inp.type='checkbox';inp.checked=!!c.p[f.k];inp.style.flex='none';inp.onchange=()=>setProp(c,f.k,inp.checked);}
+    else if(f.t==='textarea'){inp=document.createElement('textarea');inp.value=c.p[f.k];inp.onchange=()=>setProp(c,f.k,inp.value);}
+    else if(f.t==='color'){inp=document.createElement('input');inp.type='color';inp.value=c.p[f.k];inp.onchange=()=>setProp(c,f.k,inp.value);}
+    else if(f.t==='int'||f.t==='num'){inp=document.createElement('input');inp.type='number';inp.value=c.p[f.k];if(f.min!==undefined)inp.min=f.min;if(f.max!==undefined)inp.max=f.max;if(f.t==='num')inp.step='any';
+      inp.onchange=()=>{let v=f.t==='int'?parseInt(inp.value,10):parseFloat(inp.value);if(isNaN(v))v=f.min||0;if(f.min!==undefined)v=Math.max(f.min,v);if(f.max!==undefined)v=Math.min(f.max,v);inp.value=v;setProp(c,f.k,v);};}
+    else{inp=document.createElement('input');inp.type='text';inp.value=c.p[f.k];inp.onchange=()=>setProp(c,f.k,inp.value);}
+    row.appendChild(inp);el.appendChild(row);}
+  const row=document.createElement('div');row.className='row';row.style.marginTop='12px';
+  const mk=(t,fn)=>{const b=document.createElement('button');b.className='btn';b.textContent=t;b.onclick=fn;row.appendChild(b);};
+  mk('⟳ Rotate',rotateSel);mk('Delete',deleteSel);if(d.sub)mk('Edit…',()=>editComponent(c.type.slice(4)));el.appendChild(row);
+  const info=document.createElement('div');info.className='hint';info.style.marginTop='8px';const L=layoutOf(c);
+  if(L&&L.pins.length)info.textContent='Pins: '+L.pins.filter(p=>!p.pass).map(p=>p.n+(p.bits>1?'['+p.bits+']':'')).join(', ');el.appendChild(info);}
+function setProp(c,k,v){pushUndo();c.p[k]=v;touch();updateInspector();}
+
+/* modal */
+function openModal(node){const b=$('#modalBox');b.innerHTML='';b.appendChild(node);$('#modal').style.display='flex';}
+function closeModal(){$('#modal').style.display='none';}
+$('#modal').addEventListener('pointerdown',e=>{if(e.target===$('#modal'))closeModal();});
+function el(html){const d=document.createElement('div');d.innerHTML=html;return d;}
+function parseNum(s){s=String(s).trim();let v;if(/^0x/i.test(s))v=parseInt(s.slice(2),16);else if(/^0b/i.test(s))v=parseInt(s.slice(2),2);else v=parseInt(s,10);return isNaN(v)?null:v>>>0;}
+function askValue(title,cur,bits,cb){const d=el('<h2>'+title+'</h2><div>Value (decimal, 0x hex or 0b binary), '+bits+' bits:</div><input id="vIn" style="margin-top:8px;width:100%;padding:5px" value="'+cur+'"><div class="mrow"><button class="btn" id="vC">Cancel</button><button class="btn on" id="vO">OK</button></div>');
+  openModal(d);const i=d.querySelector('#vIn');i.focus();i.select();
+  const ok=()=>{const v=parseNum(i.value);if(v===null)return;closeModal();cb((v&mask(bits))>>>0);};
+  d.querySelector('#vO').onclick=ok;d.querySelector('#vC').onclick=closeModal;i.onkeydown=e=>{if(e.key==='Enter')ok();};}
+
+/* file ops */
+function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
+function saveFile(){download('circuit.logic.json',new Blob([JSON.stringify({app:'logic-designer',version:1,doc,lib:LIB},null,1)],{type:'application/json'}));setMsg('Saved circuit.logic.json');}
+function loadData(o){if(!o||!o.doc)throw new Error('Not a circuit file');if(mode==='sim')stopSim();pushUndo();doc=o.doc;if(o.lib)for(const k in o.lib)LIB[k]=o.lib[k];LIBREV++;selC.clear();selW.clear();buildPalette();touch();updateInspector();fit();}
+async function openFiles(files){
+  files=[...files];if(!files.length)return;
+  const dig=files.filter(f=>/\.dig$/i.test(f.name)),other=files.filter(f=>!/\.dig$/i.test(f.name));
+  try{
+    if(dig.length){
+      const texts=await Promise.all(dig.map(f=>f.text().then(text=>({name:f.name,text}))));
+      if(mode==='sim')stopSim();
+      const r=importDigFiles(texts,{});
+      if(!r.main)throw new Error('No readable Digital circuit found.'+(r.warnings.length?'\n'+r.warnings.join('\n'):''));
+      pushUndo();doc={comps:r.main.comps,wires:r.main.wires,nid:r.main.nid};editingName=null;selC.clear();selW.clear();
+      LIBREV++;buildPalette();touch();updateInspector();fit();
+      const subs=Object.keys(LIB).length;
+      const cnt=new Map();for(const w of r.warnings){const k=w.replace(/^[^:]*: /,'');cnt.set(k,(cnt.get(k)||0)+1);}
+      setMsg('Imported '+r.mainName+' — '+doc.comps.length+' elements'+(r.count>1?', '+(r.count-1)+' more file(s) added as components':'')+(cnt.size?' — with '+cnt.size+' warning(s)':''),cnt.size?'err':'ok');
+      if(cnt.size){const d=el('<h2>Imported '+r.mainName+'</h2><div>Some parts of the file are not fully supported:</div><pre>'+[...cnt].map(([k,n])=>'• '+k.replace(/</g,'&lt;')+(n>1?'  (×'+n+')':'')).join('\n')+'</pre>'+
+        (r.warnings.some(w=>/Missing sub-circuit/.test(w))?'<div>Tip: Digital circuits that use other .dig files need those files too — in the Open dialog select the main file <b>and</b> its sub-circuit files together (Ctrl/Shift-click), or drop them all onto the window.</div>':'')+
+        '<div class="mrow"><button class="btn on" id="wC">OK</button></div>');openModal(d);d.querySelector('#wC').onclick=closeModal;}
+    }
+    for(const f of other){const text=await f.text();loadData(JSON.parse(text));setMsg('Opened '+f.name);}
+  }catch(err){alert('Could not open file: '+err.message);}}
+$('#fileIn').onchange=e=>{openFiles(e.target.files);e.target.value='';};
+window.addEventListener('dragover',e=>{e.preventDefault();});
+window.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer&&e.dataTransfer.files.length)openFiles(e.dataTransfer.files);});
+function exportDigFile(){
+  const base=editingName||'circuit',r=exportDig(doc,base);
+  if(r.files.length===1)download(r.files[0].name,new Blob([r.files[0].text],{type:'application/xml'}));
+  else download(base+'-dig.zip',makeZip(r.files));
+  setMsg(r.files.length===1?'Exported '+r.files[0].name:'Exported '+r.files.length+' .dig files as '+base+'-dig.zip (unzip them into one folder before opening in Digital)',r.warnings.length?'err':'ok');
+  if(r.warnings.length){const d=el('<h2>Export notes</h2><pre>'+r.warnings.map(w=>'• '+xesc(w)).join('\n')+'</pre><div class="mrow"><button class="btn on" id="eC">OK</button></div>');openModal(d);d.querySelector('#eC').onclick=closeModal;}}
+function exportPng(){cv.toBlob(b=>download('circuit.png',b));}
+
+/* components */
+function saveComponent(){
+  const f=customInterface(doc);if(!f.ins.length&&!f.outs.length){alert('Add at least one Input or Output component first — they become the pins of the new component.');return;}
+  const d=el('<h2>Save as component</h2><div>Inputs ('+f.ins.map(i=>i.label).join(', ')+') become left pins, outputs ('+f.outs.map(i=>i.label).join(', ')+') right pins.</div><input id="nIn" style="margin-top:8px;width:100%;padding:5px" placeholder="Component name" value="'+(editingName||'')+'"><div class="mrow"><button class="btn" id="nC">Cancel</button><button class="btn on" id="nO">Save</button></div>');
+  openModal(d);const i=d.querySelector('#nIn');i.focus();i.select();
+  const ok=()=>{const n=i.value.trim().replace(/[:]/g,'');if(!n)return;
+    const used=JSON.stringify(doc).includes('"sub:'+n+'"');if(used){alert('A component cannot contain itself.');return;}
+    if(LIB[n]&&n!==editingName&&!confirm('Replace existing component "'+n+'"?'))return;
+    LIB[n]=JSON.parse(JSON.stringify({comps:doc.comps,wires:doc.wires,nid:doc.nid}));LIBREV++;rev++;editingName=n;closeModal();buildPalette();touch();setMsg('Component "'+n+'" saved — find it under Custom in the palette.');};
+  d.querySelector('#nO').onclick=ok;d.querySelector('#nC').onclick=closeModal;i.onkeydown=e=>{if(e.key==='Enter')ok();};}
+function editComponent(n){if(mode==='sim')stopSim();if(!LIB[n])return;if(doc.comps.length&&!confirm('Replace the current circuit with component "'+n+'" for editing? (Use Save as component afterwards to update it.)'))return;
+  pushUndo();doc=JSON.parse(JSON.stringify(LIB[n]));editingName=n;selC.clear();selW.clear();touch();fit();updateInspector();}
+
+/* truth table + minimisation */
+function qm(n,ones){
+  if(!ones.length)return[];if(ones.length===(1<<n))return[{v:0,m:(1<<n)-1}];
+  let cur=new Map();ones.forEach(o=>cur.set(o+'_0',{v:o,m:0}));const primes=[];
+  while(cur.size){const arr=[...cur.values()],next=new Map(),used=new Set();
+    for(let i=0;i<arr.length;i++)for(let j=i+1;j<arr.length;j++){const a=arr[i],b=arr[j];if(a.m!==b.m)continue;const d=a.v^b.v;
+      if(d&&!(d&(d-1))){const nv={v:a.v&~d,m:a.m|d};next.set(nv.v+'_'+nv.m,nv);used.add(i);used.add(j);}}
+    arr.forEach((p,i)=>{if(!used.has(i))primes.push(p);});cur=next;}
+  const cov=(p,x)=>((x^p.v)&~p.m)===0;const chosen=[];let left=new Set(ones);
+  for(const x of ones){const c=primes.filter(p=>cov(p,x));if(c.length===1&&!chosen.includes(c[0])){chosen.push(c[0]);}}
+  for(const p of chosen)for(const x of[...left])if(cov(p,x))left.delete(x);
+  while(left.size){let best=null,bc=-1;for(const p of primes){let k=0;for(const x of left)if(cov(p,x))k++;if(k>bc){bc=k;best=p;}}chosen.push(best);for(const x of[...left])if(cov(best,x))left.delete(x);}
+  return chosen;}
+function showTable(){
+  const srt=(a,b)=>a.y-b.y||a.x-b.x;const ins=doc.comps.filter(c=>c.type==='in').sort(srt),outs=doc.comps.filter(c=>c.type==='out').sort(srt);
+  if(!ins.length||!outs.length){alert('The truth table needs at least one Input and one Output component.');return;}
+  const N=ins.reduce((s,c)=>s+c.p.bits,0);if(N>12){alert('Too many input bits ('+N+'). The analyser supports up to 12.');return;}
+  const s=new Sim(doc),irc=ins.map(c=>s.rcById.get(c.id)),orc=outs.map(c=>s.rcById.get(c.id));
+  const seqy=doc.comps.some(c=>{const d=getDef(c.type);return d&&(d.seq||c.type==='rsff'||c.type==='clock'||d.sub);});
+  const rows=[];const varNames=[];ins.forEach(c=>{for(let b=c.p.bits-1;b>=0;b--)varNames.push(c.p.bits===1?c.p.label:c.p.label+b);});
+  const onsets=[];outs.forEach(c=>{for(let b=0;b<c.p.bits;b++)onsets.push({name:c.p.bits===1?c.p.label:c.p.label+b,ones:[],oc:c,b});});
+  for(let r=0;r<(1<<N);r++){let sh=N;const iv=[];ins.forEach((c,k)=>{sh-=c.p.bits;const v=(r>>sh)&mask(c.p.bits);irc[k].st.v=v;iv.push(v);});
+    s.settle();const ov=orc.map(rc=>({v:rc.I[0],z:rc.Zs[0]}));rows.push({iv,ov});
+    let idx=0;outs.forEach((c,k)=>{for(let b=0;b<c.p.bits;b++){if((ov[k].v>>b)&1&&!ov[k].z)onsets[idx].ones.push(r);idx++;}});}
+  let h='<h2>Truth table</h2>'+(seqy?'<div style="color:#b45309;margin-bottom:6px">⚠ Circuit contains memory/clock — table reflects behaviour from the reset state.</div>':'');
+  h+='<table><tr>'+ins.map(c=>'<th>'+c.p.label+'</th>').join('')+'<th style="border:0;background:#fff"></th>'+outs.map(c=>'<th>'+c.p.label+'</th>').join('')+'</tr>';
+  rows.slice(0,512).forEach(r=>{h+='<tr>'+r.iv.map((v,k)=>'<td>'+fmtV(v,0,ins[k].p.bits,'hex')+'</td>').join('')+'<td style="border:0"></td>'+r.ov.map((v,k)=>'<td'+(v.v&&outs[k].p.bits===1?' class="o1"':'')+'>'+fmtV(v.v,v.z,outs[k].p.bits,'hex')+'</td>').join('')+'</tr>';});
+  h+='</table>'+(rows.length>512?'<div>Showing 512 of '+rows.length+' rows.</div>':'');
+  if(N<=8){h+='<h2 style="margin-top:14px">Minimal expressions (sum of products)</h2><pre>';
+    for(const o of onsets){const terms=qm(N,o.ones);let str;
+      if(!terms.length)str='0';else str=terms.map(p=>{const l=[];for(let j=0;j<N;j++){const bit=N-1-j;if(!((p.m>>bit)&1))l.push(((p.v>>bit)&1?'':'¬')+varNames[j]);}return l.length?l.join(' ∧ '):'1';}).join(' ∨ ');
+      h+=o.name+' = '+str+'\n';}h+='</pre>';}
+  h+='<div class="mrow"><button class="btn on" id="tC">Close</button></div>';const d=el(h);openModal(d);d.querySelector('#tC').onclick=closeModal;}
+
+function showHelp(){const d=el(`<div class="help"><h2>Logic Designer — quick guide</h2><table>
+<tr><td><b>Place</b></td><td>Click a component in the palette, then click the canvas (repeat to place more). <kbd>R</kbd> rotates, <kbd>Esc</kbd>/right-click stops.</td></tr>
+<tr><td><b>Wire</b></td><td>Drag from any pin or wire end. Or click once on a pin, then click where it should end (click empty grid to bend/continue). <kbd>W</kbd> toggles the wire tool, so you can start wires anywhere. Dropping a wire end onto the middle of another wire joins them.</td></tr>
+<tr><td><b>Select/move</b></td><td>Click, shift-click, or drag a box. Drag to move; connected wires follow. Arrow keys nudge.</td></tr>
+<tr><td><b>Edit properties</b></td><td>Select a component — bits, labels, inputs count, ROM data … appear on the right.</td></tr>
+<tr><td><b>Simulate</b></td><td><b>▶ Start</b>, then click Inputs / Clocks / Buttons. <b>Run clocks</b> animates clocks, <b>Step</b> pulses them once. <b>Timing</b> shows a waveform diagram.</td></tr>
+<tr><td><b>Wire colours</b></td><td>bright green = 1, dark green = 0, blue = multi-bit bus, grey = unconnected / high-Z, red = error.</td></tr>
+<tr><td><b>Components</b></td><td>Build a circuit with labelled Input/Output components, then <b>Save as component</b>. It appears under Custom and can be reused (nested) inside other circuits. ✎ edits it.</td></tr>
+<tr><td><b>Analysis</b></td><td><b>Truth table</b> evaluates every input combination and gives minimal ∧/∨ expressions.</td></tr>
+<tr><td><b>Files</b></td><td>Save/Open <code>.logic.json</code> (includes your custom components). <b>Export .dig</b> writes a Digital file (a .zip when custom components are used). <b>Open also reads Digital <code>.dig</code> files</b> — select the main file together with any sub-circuit .dig files it uses, or drag them onto the window. Work is auto-saved in this browser.</td></tr>
+<tr><td><b>Tunnels</b></td><td>Two Tunnel components with the same name are connected without a wire.</td></tr>
+</table><div class="mrow"><button class="btn on" id="hC">Close</button></div></div>`);openModal(d);d.querySelector('#hC').onclick=closeModal;}
+
+/* toolbar wiring */
+$('#bNew').onclick=()=>{if(doc.comps.length&&!confirm('Start a new empty circuit? (Undo can bring it back.)'))return;pushUndo();doc={comps:[],wires:[],nid:0};editingName=null;selC.clear();selW.clear();touch();updateInspector();};
+$('#bOpen').onclick=()=>$('#fileIn').click();$('#bSave').onclick=saveFile;
+$('#bUndo').onclick=undo;$('#bRedo').onclick=redo;
+$('#bSel').onclick=()=>{tool='select';cancelAll();syncButtons();};$('#bWire').onclick=()=>{tool='wire';cancelAll();syncButtons();};
+$('#bRot').onclick=rotateSel;$('#bDel').onclick=deleteSel;
+$('#bStart').onclick=()=>mode==='sim'?stopSim():startSim();
+$('#bRun').onclick=()=>{running=!running;syncButtons();};$('#bStep').onclick=stepClock;
+$('#bGraph').onclick=()=>{showGraph=!showGraph;syncButtons();setTimeout(resize,0);};
+$('#bTable').onclick=showTable;$('#bComp').onclick=saveComponent;$('#bFit').onclick=fit;
+$('#bIEC').onclick=()=>{IEC=!IEC;syncButtons();dirty=true;autosave();};$('#bPng').onclick=exportPng;$('#bDig').onclick=exportDigFile;$('#bHelp').onclick=showHelp;
+$('#pSearch').oninput=buildPalette;
+for(const n of Object.keys(EXAMPLES)){const o=document.createElement('option');o.value=n;o.textContent=n;$('#exSel').appendChild(o);}
+$('#exSel').onchange=e=>{const n=e.target.value;e.target.value='';if(!n)return;if(doc.comps.length&&!confirm('Replace the current circuit with the example? (Undo can bring it back.)'))return;
+  pushUndo();doc=EXAMPLES[n]();editingName=null;selC.clear();selW.clear();touch();updateInspector();fit();};
+
+/* ---------------- boot ---------------- */
+if(!loadAuto()){doc=EXAMPLES['Half adder']();}
+buildPalette();syncButtons();updateInspector();resize();fit();requestAnimationFrame(loop);
+window.LD={get doc(){return doc;},get sim(){return sim;},startSim,stopSim,T,LIB,EXAMPLES,Sim,buildConn,qm,loadDoc:d=>{doc=d;touch();}};
+</script>
+</body>
+</html>
